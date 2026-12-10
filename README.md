@@ -25,3 +25,19 @@ Maven repository layout: base package `ae.bcbpsolutions.platform.augmenter`
 
 Never touch the signed revision; memory only, no bodies in telemetry; EU DSS used as unmodified
 separate JARs. See LLD 1.2, 7.2, 11 and AUG-OQ-1.
+
+## Observability and deployment (Phase 4)
+
+- **Metrics** (`/metrics`, management port): `platform_pades_augment_*`, `platform_dependency_request_seconds`, and the Standard's
+  `platform_http_*` server metric; `jvm_*` and `process_*` are kept; histogram buckets are the Standard's presets
+  (`observability/Buckets`). `docs/observability/metric-registry.md` is generated from the pinned registry
+  (`src/test/resources/observability/registry.json`, see its README for what governance still has to ratify).
+- **Logs**: one JSON object per line: `ts`, `level`, `msg`, `domain`, `service`, `environment`, `trace_id`/`span_id` (from the agent).
+- **Traces**: the OpenTelemetry Java agent (pinned by version and SHA-256 in the `Dockerfile`) exports spans only; metrics and logs
+  stay with Micrometer and Logback.
+- **Conformance** (blocking in CI): `scripts/conformance-metrics.sh` (metricslint on the scrape), `LogConformanceTest`
+  (log fields), `scripts/conformance-spans.sh` (spans on the built image).
+- **Deployment**: Helm chart in `deploy/helm/platform-pades-augmenter` (Deployment, Service, PDB, HPA, NetworkPolicy,
+  ServiceMonitor, Istio resources). Principals, hosts and ConfigMap names are values; required values fail the render.
+  `helm lint` and `kubeconform` run in CI; Istio and ServiceMonitor CRD schemas are not validated (no schemas are bundled).
+- **Manual**: `docs/manual/acrobat-ltv-check.md`.

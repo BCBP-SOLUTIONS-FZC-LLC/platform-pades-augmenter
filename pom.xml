@@ -24,6 +24,9 @@
     <dss.version>6.5.1</dss.version>
     <!-- Spring Boot's BOM manages commons-lang3 below what DSS 6.5.1 needs (org.apache.commons.lang3.Strings): pin DSS's. -->
     <commons-lang3.version>3.21.0</commons-lang3.version>
+    <!-- Security overrides of Spring Boot 3.5.16's BOM (image scan, LLD 17.1). Drop each when Boot catches up. -->
+    <tomcat.version>10.1.63</tomcat.version>
+    <jackson-bom.version>2.21.9</jackson-bom.version>
     <logstash-logback-encoder.version>8.1</logstash-logback-encoder.version>
     <bouncycastle.version>1.86</bouncycastle.version>
     <jacoco.version>0.8.13</jacoco.version>
@@ -75,10 +78,33 @@
     <dependency>
       <groupId>eu.europa.ec.joinup.sd-dss</groupId>
       <artifactId>dss-pades-pdfbox</artifactId>
+      <!-- PDFBox pulls commons-logging; spring-jcl provides the same API and routes it to SLF4J. With both, a plain-text banner
+           precedes the JSON log lines. -->
+      <exclusions>
+        <exclusion>
+          <groupId>commons-logging</groupId>
+          <artifactId>commons-logging</artifactId>
+        </exclusion>
+      </exclusions>
     </dependency>
     <dependency>
       <groupId>eu.europa.ec.joinup.sd-dss</groupId>
       <artifactId>dss-service</artifactId>
+      <!-- DSS's Apache HttpClient data loaders are not used: every PKI call goes through AllowlistDataLoader (JDK HttpClient). -->
+      <exclusions>
+        <exclusion>
+          <groupId>org.apache.httpcomponents.client5</groupId>
+          <artifactId>httpclient5</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.apache.httpcomponents.core5</groupId>
+          <artifactId>httpcore5</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.apache.httpcomponents.core5</groupId>
+          <artifactId>httpcore5-h2</artifactId>
+        </exclusion>
+      </exclusions>
     </dependency>
     <dependency>
       <groupId>eu.europa.ec.joinup.sd-dss</groupId>
@@ -278,6 +304,11 @@
             <artifactId>license-maven-plugin</artifactId>
             <version>${license-maven-plugin.version}</version>
             <configuration>
+              <!-- EU DSS (LGPL-2.1, declared as the unversioned 'GNU Lesser General Public License') is the one recorded
+                   exception: its licence review is open item AUG-OQ-1 and must close before the first production deployment
+                   (LLD 16, 17.1). It is listed in THIRD-PARTY-NOTICES.md. Remove this exclusion when AUG-OQ-1 closes. -->
+              <excludedGroups>eu\.europa\.ec\.joinup\.sd-dss</excludedGroups>
+              <excludedScopes>test</excludedScopes> <!-- the allowlist governs what ships, not test tooling -->
               <failOnBlacklist>true</failOnBlacklist>
               <failIfWarning>false</failIfWarning>
               <includedLicenses>
@@ -293,11 +324,13 @@
                 <includedLicense>GPL-2.0-with-classpath-exception</includedLicense>
               </includedLicenses>
               <licenseMerges>
-                <licenseMerge>Apache-2.0|Apache License, Version 2.0|The Apache Software License, Version 2.0|Apache 2|Apache License 2.0</licenseMerge>
-                <licenseMerge>MIT|MIT License|The MIT License</licenseMerge>
-                <licenseMerge>BSD-3-Clause|BSD License|The BSD License|BSD 3-Clause</licenseMerge>
-                <licenseMerge>EPL-2.0|Eclipse Public License v2.0|Eclipse Public License - v 2.0</licenseMerge>
-                <licenseMerge>EPL-1.0|Eclipse Public License - v 1.0</licenseMerge>
+                <licenseMerge>Apache-2.0|Apache License, Version 2.0|The Apache Software License, Version 2.0|Apache 2|Apache License 2.0|Apache 2.0|The Apache License, Version 2.0</licenseMerge>
+                <licenseMerge>MIT|MIT License|The MIT License|Bouncy Castle Licence</licenseMerge>
+                <licenseMerge>BSD-3-Clause|BSD License|The BSD License|BSD 3-Clause|EDL 1.0|Eclipse Distribution License - v 1.0|Eclipse Distribution License v. 1.0</licenseMerge>
+                <licenseMerge>BSD-2-Clause|Public Domain, per Creative Commons CC0</licenseMerge>
+                <licenseMerge>EPL-2.0|Eclipse Public License v2.0|Eclipse Public License - v 2.0|EPL 2.0</licenseMerge>
+                <licenseMerge>GPL-2.0-with-classpath-exception|GPL2 w/ CPE|GNU General Public License, version 2, with the Classpath Exception</licenseMerge>
+                <licenseMerge>EPL-1.0|Eclipse Public License - v 1.0|Eclipse Public License 1.0</licenseMerge>
                 <licenseMerge>LGPL-2.1|GNU Lesser General Public License, version 2.1|GNU Lesser General Public License v2.1 only|LGPL 2.1</licenseMerge>
               </licenseMerges>
             </configuration>
