@@ -27,3 +27,5 @@ core.*
 *.jks
 *.pem
 !src/test/resources/testdata/**/*.pem
+spike/out/*.pdf
+spike/out/*-objects.txt
