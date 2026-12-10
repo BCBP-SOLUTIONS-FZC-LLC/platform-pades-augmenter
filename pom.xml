@@ -106,7 +106,13 @@
       <version>${bouncycastle.version}</version>
     </dependency>
 
-    <!-- Test only -->
+    <!-- Test only. dss-policy-jaxb: the default validation policy for the EU DSS validator interop test (LLD 15.3). -->
+    <dependency>
+      <groupId>eu.europa.ec.joinup.sd-dss</groupId>
+      <artifactId>dss-policy-jaxb</artifactId>
+      <scope>test</scope>
+    </dependency>
+
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-test</artifactId>
