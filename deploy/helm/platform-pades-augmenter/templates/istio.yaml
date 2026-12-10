@@ -1,0 +1,97 @@
+{{- if .Values.istio.enabled }}
+# LLD 10.4 (AUG-OQ-2). Principals and hosts are values.
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: {{ include "aug.name" . }}
+spec:
+  selector:
+    matchLabels: {{- include "aug.selector" . | nindent 6 }}
+  mtls: { mode: STRICT }
+  portLevelMtls:
+    9090: { mode: PERMISSIVE }   # kubelet and Prometheus reach the management port; the AuthorizationPolicy below limits it
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: {{ include "aug.name" . }}-api
+spec:
+  selector:
+    matchLabels: {{- include "aug.selector" . | nindent 6 }}
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              {{- range (required "callers is required" .Values.callers) }}
+              - "cluster.local/ns/{{ required "callers[].namespace is required" .namespace }}/sa/{{ required "callers[].serviceAccount is required" .serviceAccount }}"
+              {{- end }}
+      to:
+        - operation: { methods: ["POST"], paths: ["/v1/extend"], ports: ["8080"] }
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: {{ include "aug.name" . }}-management
+spec:
+  selector:
+    matchLabels: {{- include "aug.selector" . | nindent 6 }}
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals: ["cluster.local/ns/{{ .Values.monitoring.namespace }}/sa/{{ .Values.monitoring.prometheusServiceAccount }}"]
+      to:
+        - operation: { methods: ["GET"], paths: ["/metrics"], ports: ["9090"] }
+    - to:   # kubelet probes (rewritten by Istio to the sidecar's own port) carry no mesh identity
+        - operation: { methods: ["GET"], paths: ["/healthz", "/readyz"], ports: ["9090"] }
+---
+apiVersion: networking.istio.io/v1
+kind: Sidecar
+metadata:
+  name: {{ include "aug.name" . }}
+spec:
+  workloadSelector:
+    labels: {{- include "aug.selector" . | nindent 6 }}
+  outboundTrafficPolicy: { mode: REGISTRY_ONLY }
+  egress:
+    - hosts:
+        - "./{{ required "openbao.host is required" .Values.openbao.host }}"
+        - "./{{ required "otel.collectorHost is required" .Values.otel.collectorHost }}"
+---
+# OpenBao is outside the mesh: its TLS passes through the sidecar untouched (platform-sealing SL-D-8).
+apiVersion: networking.istio.io/v1
+kind: ServiceEntry
+metadata:
+  name: {{ include "aug.name" . }}-openbao
+spec:
+  hosts: [{{ .Values.openbao.host | quote }}]
+  location: MESH_INTERNAL
+  resolution: DNS
+  ports:
+    - { number: {{ .Values.openbao.port }}, name: tls-openbao, protocol: TLS }
+---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: {{ include "aug.name" . }}-openbao
+spec:
+  host: {{ .Values.openbao.host | quote }}
+  trafficPolicy:
+    tls: { mode: DISABLE }
+---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: {{ include "aug.name" . }}
+spec:
+  host: {{ include "aug.name" . }}.{{ .Release.Namespace }}.svc.cluster.local
+  trafficPolicy:
+    tls: { mode: ISTIO_MUTUAL }
+    connectionPool:
+      http:
+        http1MaxPendingRequests: {{ mul .Values.config.maxConcurrent .Values.autoscaling.maxReplicas }}
+        maxRequestsPerConnection: 0
+      tcp:
+        maxConnections: {{ mul .Values.config.maxConcurrent .Values.autoscaling.maxReplicas 2 }}
+{{- end }}

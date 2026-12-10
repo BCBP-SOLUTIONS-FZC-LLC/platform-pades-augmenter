@@ -1,0 +1,53 @@
+# Every environment-specific value lives here or in a values-<env>.yaml. Nothing below is hard-coded in a template.
+image:
+  repository: ""            # required: set by the release pipeline
+  tag: ""                   # required
+  pullPolicy: IfNotPresent
+
+replicas: 2                 # DEV overrides to 1 (values-dev.yaml)
+autoscaling:
+  minReplicas: 2
+  maxReplicas: 6
+  cpuUtilization: 70
+  inflightPerPod: 6         # of AUGMENTER_MAX_CONCURRENT; needs a custom-metrics adapter for platform_pades_augment_inflight
+
+identity:                   # LLD 12.1: the variables platform-gincommon reads
+  domain: ""                # required, from the Observability Standard's domain vocabulary
+  environment: ""           # required: dev, staging or prod
+
+config:                     # LLD 13
+  trustRootsConfigMap: ""           # required: Platform-managed ConfigMap, key roots.pem
+  trustIntermediatesConfigMap: ""   # required: key intermediates.pem
+  pkiCaConfigMap: ""                # required: OpenBao server CA, key ca.pem (same source as platform-sealing OPENBAO_CA_FILE)
+  pkiUrlPrefixes: []                # required: list of OpenBao PKI URL prefixes
+  maxConcurrent: 8
+  requestDeadline: 2500ms
+
+resources:
+  requests: { cpu: 500m, memory: 2560Mi }
+  limits: { memory: 3Gi }   # no CPU limit (LLD 14.1)
+
+callers:                    # Istio AuthorizationPolicy: adopters allowed to POST /v1/extend (LLD 10.4)
+  - namespace: ""           # e.g. tender
+    serviceAccount: ""      # e.g. tender-service
+adopterNamespaceLabel: { key: "platform.bcbpsolutions.ae/sealing-adopter", value: "true" }
+
+monitoring:
+  namespace: monitoring
+  prometheusServiceAccount: prometheus
+  namespaceLabel: { key: kubernetes.io/metadata.name, value: monitoring }
+  serviceMonitor: true
+
+openbao:                    # outside the mesh (platform-sealing SL-D-8)
+  host: ""                  # required
+  port: 8200
+  namespaceLabel: { key: kubernetes.io/metadata.name, value: "" }
+
+otel:
+  collectorHost: ""         # required
+  collectorPort: 4317
+  collectorNamespaceLabel: { key: kubernetes.io/metadata.name, value: "" }
+
+istio:
+  enabled: true
+  terminationDrainDuration: 30s

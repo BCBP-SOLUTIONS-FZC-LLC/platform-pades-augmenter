@@ -56,10 +56,39 @@ jobs:
           exit-code: "1"
           ignore-unfixed: true
 
-  # LLD 12.6. PENDING until Phase 4: these three checks become blocking then.
+  # LLD 12.6: the three conformance checks, blocking.
+  #  1. metrics: metricslint on the /metrics scrape written by the context test, against the pinned registry
+  #  2. logs: LogConformanceTest (in ./mvnw verify) against src/test/resources/observability/log-fields.json
+  #     (pinned local copy: platform-gincommon has not published the Standard's log-field JSON Schema)
+  #  3. spans: scripts/conformance-spans.sh on the built image
   observability-conformance:
+    runs-on: ubuntu-latest
+    env:
+      # A tag or commit of platform-gincommon that has `metricslint check`. Bump deliberately.
+      GINCOMMON_REF: c726ae2
+      GOPRIVATE: github.com/BCBP-SOLUTIONS-FZC-LLC/*
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21", cache: maven }
+      - uses: actions/setup-go@v5
+        with: { go-version: stable }
+      - run: git config --global url."https://x-access-token:${{ secrets.PLATFORM_READ_TOKEN }}@github.com/".insteadOf "https://github.com/"
+      - run: ./mvnw -B -ntp verify
+      - run: scripts/conformance-metrics.sh
+      - run: docker build -t platform-pades-augmenter:ci .
+      - run: IMAGE=platform-pades-augmenter:ci scripts/conformance-spans.sh
+
+  deploy-manifests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
       - run: |
-          echo "PENDING (Phase 4, LLD 12.6): metricslint on scraped /metrics; log lines vs the Standard's JSON Schema; spans vs identity and naming rules"
+          helm lint deploy/helm/platform-pades-augmenter -f deploy/helm/platform-pades-augmenter/ci-values.yaml
+          for v in values-dev.yaml ""; do
+            helm template r deploy/helm/platform-pades-augmenter -f deploy/helm/platform-pades-augmenter/ci-values.yaml ${v:+-f deploy/helm/platform-pades-augmenter/$v} > /tmp/render.yaml
+          done
+      - run: |
+          curl -fsSL https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz | tar xz kubeconform
+          ./kubeconform -strict -ignore-missing-schemas -summary /tmp/render.yaml

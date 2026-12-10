@@ -1,0 +1,10 @@
+image: { repository: registry.example/platform-pades-augmenter, tag: ci }
+identity: { domain: documents, environment: dev }
+config:
+  trustRootsConfigMap: platform-trust-roots
+  trustIntermediatesConfigMap: platform-trust-intermediates
+  pkiCaConfigMap: openbao-ca
+  pkiUrlPrefixes: ["https://openbao.example:8200/v1/pki-seal/", "https://openbao.example:8200/v1/pki-root/"]
+callers: [{ namespace: tender, serviceAccount: tender-service }]
+openbao: { host: openbao.example, port: 8200, namespaceLabel: { key: kubernetes.io/metadata.name, value: openbao } }
+otel: { collectorHost: otel-collector.observability.svc, collectorPort: 4317, collectorNamespaceLabel: { key: kubernetes.io/metadata.name, value: observability } }

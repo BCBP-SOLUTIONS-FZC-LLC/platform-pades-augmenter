@@ -1,0 +1,31 @@
+# LLD 10.3. Ingress: API from adopter namespaces, management from monitoring. Egress: DNS, OpenBao, the OTel collector.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "aug.name" . }}
+spec:
+  podSelector:
+    matchLabels: {{- include "aug.selector" . | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: { {{ .Values.adopterNamespaceLabel.key | quote }}: {{ .Values.adopterNamespaceLabel.value | quote }} }
+      ports: [{ port: 8080, protocol: TCP }]
+    - from:
+        - namespaceSelector:
+            matchLabels: { {{ .Values.monitoring.namespaceLabel.key | quote }}: {{ .Values.monitoring.namespaceLabel.value | quote }} }
+      ports: [{ port: 9090, protocol: TCP }]
+  egress:
+    - to:
+        - namespaceSelector: {}
+          podSelector: { matchLabels: { k8s-app: kube-dns } }
+      ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
+    - to:
+        - namespaceSelector:
+            matchLabels: { {{ .Values.openbao.namespaceLabel.key | quote }}: {{ required "openbao.namespaceLabel.value is required" .Values.openbao.namespaceLabel.value | quote }} }
+      ports: [{ port: {{ .Values.openbao.port }}, protocol: TCP }]
+    - to:
+        - namespaceSelector:
+            matchLabels: { {{ .Values.otel.collectorNamespaceLabel.key | quote }}: {{ required "otel.collectorNamespaceLabel.value is required" .Values.otel.collectorNamespaceLabel.value | quote }} }
+      ports: [{ port: {{ .Values.otel.collectorPort }}, protocol: TCP }]
