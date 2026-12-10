@@ -78,6 +78,21 @@ public final class TestPki {
         return new Ident(kp, c);
     }
 
+    /** A TLS server certificate (SAN 127.0.0.1) under a separate "server CA", mirroring OpenBao PKI behind its own TLS. */
+    public static Ident tlsServer(final Ident ca) throws Exception {
+        KeyPairGenerator g = KeyPairGenerator.getInstance("EC");
+        g.initialize(new ECGenParameterSpec("secp256r1"));
+        KeyPair kp = g.generateKeyPair();
+        X500Name subj = new X500Name("CN=pki.test");
+        X509v3CertificateBuilder b = new JcaX509v3CertificateBuilder(new X500Name(ca.cert.getSubjectX500Principal().getName()),
+                BigInteger.valueOf(System.nanoTime()), new Date(System.currentTimeMillis() - 3_600_000L),
+                new Date(System.currentTimeMillis() + 86_400_000L), subj, kp.getPublic());
+        b.addExtension(Extension.subjectAlternativeName, false, new GeneralNames(new GeneralName(GeneralName.iPAddress, "127.0.0.1")));
+        b.addExtension(Extension.extendedKeyUsage, false, new ExtendedKeyUsage(KeyPurposeId.id_kp_serverAuth));
+        return new Ident(kp, new JcaX509CertificateConverter().getCertificate(
+                b.build(new JcaContentSignerBuilder("SHA256withECDSA").build(ca.key.getPrivate()))));
+    }
+
     public static String pem(java.security.cert.X509Certificate... certs) throws Exception {
         StringBuilder sb = new StringBuilder();
         for (java.security.cert.X509Certificate c : certs) {

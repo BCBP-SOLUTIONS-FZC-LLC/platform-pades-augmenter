@@ -34,9 +34,20 @@ public final class PkiServer {
     private final TestPki pki;
 
     public PkiServer(TestPki pki, int port) throws IOException {
+        this(pki, port, null);
+    }
+
+    /** With a TLS context the server is https, like OpenBao PKI behind its own TLS. */
+    public PkiServer(TestPki pki, int port, javax.net.ssl.SSLContext tls) throws IOException {
         this.pki = pki;
         reset();
-        srv = HttpServer.create(new InetSocketAddress(port), 0);
+        if (tls == null) {
+            srv = HttpServer.create(new InetSocketAddress(port), 0);
+        } else {
+            com.sun.net.httpserver.HttpsServer h = com.sun.net.httpserver.HttpsServer.create(new InetSocketAddress("127.0.0.1", port), 0);
+            h.setHttpsConfigurator(new com.sun.net.httpserver.HttpsConfigurator(tls));
+            srv = h;
+        }
         srv.setExecutor(Executors.newFixedThreadPool(8));
         srv.createContext("/ocsp/seal", x -> ocsp(x, "seal", pki.sealInt));
         srv.createContext("/ocsp/tsa", x -> ocsp(x, "tsa", pki.tsaInt));

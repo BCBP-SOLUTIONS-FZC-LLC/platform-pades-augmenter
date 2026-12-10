@@ -33,11 +33,43 @@ public final class Stack implements AutoCloseable {
     }
 
     public Stack(final Path dir, final UnaryOperator<Map<String, String>> tweak, final String prefixOverride) throws Exception {
+        this(dir, tweak, prefixOverride, false);
+    }
+
+    /** The PKI served over TLS by a separate server CA that only AUGMENTER_PKI_CA_FILE trusts (LLD 6.3). */
+    public static Stack tls(final Path dir) throws Exception {
+        return tls(dir, m -> m);
+    }
+
+    public static Stack tls(final Path dir, final UnaryOperator<Map<String, String>> tweak) throws Exception {
+        return new Stack(dir, tweak, null, true);
+    }
+
+    private Stack(final Path dir, final UnaryOperator<Map<String, String>> tweak, final String prefixOverride, final boolean tls)
+            throws Exception {
         int port = PkiServer.freePort();
-        String base = "http://127.0.0.1:" + port;
+        String base = (tls ? "https" : "http") + "://127.0.0.1:" + port;
         pki = new TestPki(base);
-        server = new PkiServer(pki, port);
-        Map<String, String> env = tweak.apply(Env.valid(dir, pki, prefixOverride == null ? base + "/" : prefixOverride));
+        javax.net.ssl.SSLContext ctx = null;
+        java.nio.file.Path serverCaPem = null;
+        if (tls) {
+            TestPki.Ident serverCa = new TestPki("http://unused").root;
+            TestPki.Ident srv = TestPki.tlsServer(serverCa);
+            java.security.KeyStore ks = java.security.KeyStore.getInstance("PKCS12");
+            ks.load(null, null);
+            ks.setKeyEntry("k", srv.key().getPrivate(), "pw".toCharArray(), new java.security.cert.Certificate[] {srv.cert()});
+            javax.net.ssl.KeyManagerFactory kmf = javax.net.ssl.KeyManagerFactory.getInstance("SunX509");
+            kmf.init(ks, "pw".toCharArray());
+            ctx = javax.net.ssl.SSLContext.getInstance("TLS");
+            ctx.init(kmf.getKeyManagers(), null, null);
+            serverCaPem = java.nio.file.Files.writeString(dir.resolve("server-ca.pem"), TestPki.pem(serverCa.cert()));
+        }
+        server = new PkiServer(pki, port, ctx);
+        Map<String, String> env = Env.valid(dir, pki, prefixOverride == null ? base + "/" : prefixOverride);
+        if (serverCaPem != null) {
+            env.put("AUGMENTER_PKI_CA_FILE", serverCaPem.toString());
+        }
+        env = tweak.apply(env);
         settings = SettingsLoader.load(env::get);
         PkiMetrics metrics = new PkiMetrics(new SimpleMeterRegistry());
         crlCache = new CrlCache(settings.crlCacheEntries(), System::currentTimeMillis, metrics);
