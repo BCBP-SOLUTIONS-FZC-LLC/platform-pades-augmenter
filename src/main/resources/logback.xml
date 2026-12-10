@@ -1,9 +1,21 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- LLD 11 and 12.6: one JSON object per line on stdout. No appender that can print request
-     content. EU DSS and PDFBox are limited to WARN. Field names are aligned in Phase 4. -->
+<!-- LLD 11 and 12.6: one JSON object per line on stdout, with the Standard's field names (ts, level, msg, identity, trace_id,
+     span_id). No appender that can print request content. EU DSS and PDFBox are limited to WARN. trace_id and span_id come
+     from the OpenTelemetry agent's MDC injection. -->
 <configuration>
   <appender name="JSON" class="ch.qos.logback.core.ConsoleAppender">
-    <encoder class="net.logstash.logback.encoder.LogstashEncoder"/>
+    <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+      <fieldNames>
+        <timestamp>ts</timestamp>
+        <message>msg</message>
+        <logger>logger</logger>
+        <level>[ignore]</level>
+        <levelValue>[ignore]</levelValue>
+        <version>[ignore]</version>
+        <thread>[ignore]</thread>
+      </fieldNames>
+      <provider class="ae.bcbpsolutions.platform.augmenter.observability.IdentityLogFields"/>
+    </encoder>
   </appender>
 
   <logger name="eu.europa.esig" level="WARN"/>
