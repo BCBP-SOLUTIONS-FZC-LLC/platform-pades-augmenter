@@ -26,11 +26,21 @@ management:
   endpoints:
     web:
       exposure:
-        include: healthz,readyz,prometheus
+        include: healthz,readyz,scrape
       base-path: /
       path-mapping:
-        prometheus: metrics
+        scrape: metrics
+  endpoint:
+    prometheus:
+      access: none  # replaced by ScrapeEndpoint (same registry, no *_max series)
   metrics:
-    # LLD 12.2: Spring's http.server.requests is replaced in Phase 4
+    # LLD 12.2: Spring's http.server.requests is replaced by HttpMetricsFilter (platform_http_*). Only the platform_*
+    # meters and the runtime binders governance permits (jvm_*, process_*) are exported; the rest are off.
     enable:
-      http.server.requests: false
+      http: false
+      disk: false
+      system: false
+      logback: false
+      application: false
+      executor: false
+      tomcat: false

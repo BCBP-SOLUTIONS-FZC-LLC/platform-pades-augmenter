@@ -100,18 +100,18 @@ public class ExtendController {
         metrics.request(ok, code, reason, nanos);
         String cert = e == null ? null : e.certInfo();
         if (ok) {
-            LOG.info("extend", kv("request_id", id), kv("outcome", "ok"), kv("input_bytes", in), kv("output_bytes", out),
+            LOG.info("extend", kv("request_id", id), kv("outcome", AugmentMetrics.outcome(true, null)), kv("input_bytes", in), kv("output_bytes", out),
                     kv("duration_ms", nanos / 1_000_000));
         } else if (cert != null) {
-            LOG.warn("extend", kv("request_id", id), kv("outcome", "error"), kv("code", code), kv("reason", reason),
+            LOG.warn("extend", kv("request_id", id), kv("outcome", AugmentMetrics.outcome(false, code)), kv("code", code), kv("reason", reason),
                     kv("input_bytes", in), kv("duration_ms", nanos / 1_000_000), kv("certificate", cert));
         } else {
             boolean defect = "self_check_failed".equals(reason);
             if (defect) {
-                LOG.error("extend", kv("request_id", id), kv("outcome", "error"), kv("code", code), kv("reason", reason),
+                LOG.error("extend", kv("request_id", id), kv("outcome", AugmentMetrics.outcome(false, code)), kv("code", code), kv("reason", reason),
                         kv("input_bytes", in), kv("duration_ms", nanos / 1_000_000));
             } else {
-                LOG.warn("extend", kv("request_id", id), kv("outcome", "error"), kv("code", code), kv("reason", reason),
+                LOG.warn("extend", kv("request_id", id), kv("outcome", AugmentMetrics.outcome(false, code)), kv("code", code), kv("reason", reason),
                         kv("input_bytes", in), kv("duration_ms", nanos / 1_000_000));
             }
         }

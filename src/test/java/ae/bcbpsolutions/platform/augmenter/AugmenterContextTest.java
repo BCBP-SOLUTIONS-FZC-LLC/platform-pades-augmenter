@@ -71,13 +71,22 @@ class AugmenterContextTest {
         String m = "http://localhost:" + managementPort;
         assertThat(rest.getForEntity(m + "/healthz", String.class).getStatusCode().value()).isEqualTo(200);
         assertThat(rest.getForEntity(m + "/readyz", String.class).getStatusCode().value()).isEqualTo(200);
+        assertThat(rest.getForEntity("/nope", String.class).getStatusCode().value()).isEqualTo(404);
         String metrics = rest.getForObject(m + "/metrics", String.class);
+        // the scrape is linted by metricslint in CI (scripts/conformance.sh): LLD 12.6
+        Files.createDirectories(Path.of("target/conformance"));
+        Files.writeString(Path.of("target/conformance/scrape.txt"), metrics);
         assertThat(metrics).contains("platform_pades_augment_requests_total{")
                 .contains("platform_pades_augment_duration_seconds_bucket")
                 .contains("platform_pades_augment_inflight")
                 .contains("platform_dependency_request_seconds_bucket")
                 .contains("platform_pades_augment_crl_cache_entries")
-                .contains("domain=\"platform\"").contains("service=\"platform-pades-augmenter\"").contains("environment=\"dev\"");
+                .contains("platform_build_info{").contains("platform_http_requests_total{")
+                .contains("platform_http_request_duration_seconds_bucket").contains("platform_http_response_size_bytes_bucket")
+                .contains("platform_http_active_requests{").contains("route=\"/v1/extend\"").contains("route=\"unknown\"")
+                .contains("jvm_memory_used_bytes").contains("process_cpu_usage")
+                .doesNotContain("http_server_requests").doesNotContainPattern("(?m)^[a-z_]+_max[{ ]").doesNotContain("tomcat_").doesNotContain("logback_")
+                .contains("domain=\"documents\"").contains("service=\"platform-pades-augmenter\"").contains("environment=\"dev\"");
 
         readiness.beginShutdown(); // SIGTERM: readiness false first
         assertThat(rest.getForEntity(m + "/readyz", String.class).getStatusCode().value()).isEqualTo(503);

@@ -1,5 +1,6 @@
 package ae.bcbpsolutions.platform.augmenter.config;
 
+import ae.bcbpsolutions.platform.augmenter.AugmenterApplication;
 import ae.bcbpsolutions.platform.augmenter.dss.DssExtender;
 import ae.bcbpsolutions.platform.augmenter.dss.DssServiceFactory;
 import ae.bcbpsolutions.platform.augmenter.extend.ExtendService;
@@ -7,11 +8,13 @@ import ae.bcbpsolutions.platform.augmenter.extend.ShapeChecker;
 import ae.bcbpsolutions.platform.augmenter.limits.ConcurrencyGate;
 import ae.bcbpsolutions.platform.augmenter.limits.ReadinessGate;
 import ae.bcbpsolutions.platform.augmenter.observability.AugmentMetrics;
+import ae.bcbpsolutions.platform.augmenter.observability.HttpMetricsFilter;
 import ae.bcbpsolutions.platform.augmenter.observability.PkiMetrics;
 import ae.bcbpsolutions.platform.augmenter.pki.AllowlistDataLoader;
 import ae.bcbpsolutions.platform.augmenter.pki.CrlCache;
 import ae.bcbpsolutions.platform.augmenter.pki.PkiHttp;
 import eu.europa.esig.dss.pades.signature.PAdESService;
+import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tag;
 import java.util.List;
@@ -36,6 +39,14 @@ public class AugmenterConfiguration {
     MeterRegistryCustomizer<MeterRegistry> identityTags(final Settings s) {
         return r -> r.config().commonTags(List.of(Tag.of("domain", s.domain()), Tag.of("service", s.service()),
                 Tag.of("environment", s.environment())));
+    }
+
+    /** platform_build_info{version} = 1, and the HTTP server metric of the Standard (LLD 12.2). */
+    @Bean
+    HttpMetricsFilter httpMetricsFilter(final MeterRegistry registry) {
+        String v = AugmenterApplication.class.getPackage().getImplementationVersion();
+        Gauge.builder("platform.build.info", () -> 1).tag("version", v == null ? "dev" : v).register(registry);
+        return new HttpMetricsFilter(registry);
     }
 
     @Bean

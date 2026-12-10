@@ -63,7 +63,7 @@ class ExtendControllerTest {
         assertThat(r.getContentType()).isEqualTo("application/pdf");
         assertThat(Arrays.equals(bt, 0, bt.length, r.getContentAsByteArray(), 0, bt.length)).isTrue();
         assertThat(r.getContentAsByteArray().length).isGreaterThan(bt.length);
-        assertThat(registry.find("platform.pades.augment.requests").tag("outcome", "ok").counter().count()).isEqualTo(1.0);
+        assertThat(registry.find("platform.pades.augment.requests").tag("outcome", "success").counter().count()).isEqualTo(1.0);
         assertThat(gate.inflight()).isZero();
     }
 

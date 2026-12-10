@@ -118,7 +118,7 @@ public final class AllowlistDataLoader implements DataLoader {
         for (int attempt = 0; attempt < 2; attempt++) {
             try {
                 byte[] out = once(url, body, cap);
-                observer.call(dependency, operation, "ok", System.nanoTime() - t0);
+                observer.call(dependency, operation, "success", System.nanoTime() - t0);
                 return out;
             } catch (Retryable r) {
                 failure = r.failure;

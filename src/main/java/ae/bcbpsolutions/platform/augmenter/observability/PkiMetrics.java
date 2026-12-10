@@ -24,7 +24,7 @@ public final class PkiMetrics implements PkiObserver {
     @Override
     public void call(final String dependency, final String operation, final String outcome, final long nanos) {
         Timer.builder("platform.dependency.request").tag("dependency", dependency).tag("operation", operation)
-                .tag("outcome", outcome).publishPercentileHistogram().maximumExpectedValue(Duration.ofSeconds(10))
+                .tag("outcome", outcome).serviceLevelObjectives(Buckets.durations(Buckets.dependencyRequest()))
                 .register(registry).record(Duration.ofNanos(nanos));
     }
 

@@ -15,7 +15,7 @@ public final class Env {
         Path inters = Files.writeString(dir.resolve("inters.pem"), TestPki.pem(pki.sealInt.cert(), pki.tsaInt.cert()));
         Path ca = Files.writeString(dir.resolve("pki-ca.pem"), TestPki.pem(pki.root.cert()));
         Map<String, String> m = new HashMap<>();
-        m.put("OBSERVABILITY_DOMAIN", "platform");
+        m.put("OBSERVABILITY_DOMAIN", "documents");
         m.put("APP_ENV", "Dev");
         m.put("OTEL_SERVICE_NAME", "platform-pades-augmenter");
         m.put("AUGMENTER_TRUST_ROOTS_FILE", roots.toString());
