@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# LLD 12.6 check 3 (spans): run the built image with the OpenTelemetry agent exporting to the log, send a request that carries a
+# marker string, and assert: a server span exists for POST /v1/extend with the expected status, no body, header or marker appears
+# in any span line, and trace ids reach the log lines. Resource attributes come from the Deployment (OTEL_RESOURCE_ATTRIBUTES) and
+# are covered by the chart render check in CI; the agent's logging exporter does not print them.
+#   IMAGE  image to test (default platform-pades-augmenter:dev)
+set -euo pipefail
+IMAGE="${IMAGE:-platform-pades-augmenter:dev}"
+work="$(mktemp -d)"; trap 'docker rm -f aug-spans >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
+here="$(cd "$(dirname "$0")/.." && pwd)"
+python3 - "$here/src/test/resources/testdata/eudss-pki.pem" "$work" <<'PY'
+import re,sys
+b=re.findall(r'-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----\n',open(sys.argv[1]).read(),re.S)
+open(sys.argv[2]+'/roots.pem','w').write(b[0]); open(sys.argv[2]+'/inters.pem','w').write(b[1]+b[2]); open(sys.argv[2]+'/ca.pem','w').write(b[0])
+PY
+port="$(python3 -c 'import socket;s=socket.socket();s.bind(("",0));print(s.getsockname()[1])')"
+docker run -d --name aug-spans --read-only --tmpfs /tmp:size=64m --cap-drop ALL -v "$work":/cfg:ro -p "$port":8080 \
+  -e OBSERVABILITY_DOMAIN=documents -e APP_ENV=dev -e OTEL_SERVICE_NAME=platform-pades-augmenter \
+  -e OTEL_TRACES_EXPORTER=logging \
+  -e AUGMENTER_TRUST_ROOTS_FILE=/cfg/roots.pem -e AUGMENTER_TRUST_INTERMEDIATES_FILE=/cfg/inters.pem -e AUGMENTER_PKI_CA_FILE=/cfg/ca.pem \
+  -e AUGMENTER_PKI_URL_PREFIXES=https://openbao.invalid:8200/v1/ "$IMAGE" >/dev/null
+for _ in $(seq 1 60); do
+  curl -fs -o /dev/null -X POST -H 'Content-Type: application/pdf' --data-binary 'TENDER-SECRET-MARKER-7f3a9c' "localhost:$port/v1/extend" && break
+  code="$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/pdf' --data-binary 'TENDER-SECRET-MARKER-7f3a9c' "localhost:$port/v1/extend" || true)"
+  [ "$code" = 400 ] && break; sleep 1
+done
+sleep 3
+logs="$(docker logs aug-spans 2>&1)"
+spans="$(grep 'LoggingSpanExporter' <<<"$logs" || true)"
+fail=0
+check() { if ! eval "$2"; then echo "FAIL: $1" >&2; fail=1; else echo "ok:   $1"; fi; }
+check "a SERVER span for POST /v1/extend with status 400" 'grep -q "SERVER" <<<"$spans" && grep -q "url.path=/v1/extend" <<<"$spans" && grep -q "http.response.status_code=400" <<<"$spans"'
+check "no marker in any span line"   '! grep -q TENDER-SECRET-MARKER <<<"$spans"'
+check "no marker anywhere in the container output" '! grep -q TENDER-SECRET-MARKER <<<"$logs"'
+check "no body or header capture attributes" '! grep -Eq "http\.request\.body|http\.response\.body|http\.request\.header\.|http\.response\.header\." <<<"$spans"'
+check "trace_id reaches the log lines" 'grep -q "\"trace_id\":\"" <<<"$logs"'
+exit "$fail"
