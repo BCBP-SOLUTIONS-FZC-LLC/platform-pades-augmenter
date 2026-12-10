@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FindBugsFilter>
+  <!-- Spring Boot entry point: SpringApplication.run result is intentionally unused -->
+  <Match>
+    <Class name="ae.bcbpsolutions.platform.augmenter.AugmenterApplication"/>
+    <Bug pattern="DM_EXIT,RV_RETURN_VALUE_IGNORED_BAD_PRACTICE"/>
+  </Match>
+</FindBugsFilter>

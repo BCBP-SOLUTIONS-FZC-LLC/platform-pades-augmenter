@@ -1,0 +1,65 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 3 * * 1"   # weekly rebuild on the patched base image (LLD 17.4)
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21", cache: maven }
+      # Build, unit tests, JaCoCo >= 90 % on extend/dss/pki/api, Checkstyle, SpotBugs, CycloneDX SBOM
+      - run: ./mvnw -B -ntp verify
+      # Integration (LLD 15.2) and contract (LLD 15.3) tests join this build in Phase 3, run by
+      # the same ./mvnw verify on every pull request.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: target/*-cyclonedx.json
+
+  dependency-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21", cache: maven }
+      - run: ./mvnw -B -ntp -Pdependency-scan -DskipTests verify
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+
+  license-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21", cache: maven }
+      - run: ./mvnw -B -ntp -Plicense-check -DskipTests verify
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t platform-pades-augmenter:ci .
+      - name: Image scan (blocking on HIGH and CRITICAL)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: platform-pades-augmenter:ci
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true
+
+  # LLD 12.6. PENDING until Phase 4: these three checks become blocking then.
+  observability-conformance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          echo "PENDING (Phase 4, LLD 12.6): metricslint on scraped /metrics; log lines vs the Standard's JSON Schema; spans vs identity and naming rules"

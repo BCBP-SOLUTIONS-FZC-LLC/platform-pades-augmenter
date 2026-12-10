@@ -1,0 +1,41 @@
+# LLD 13. Required variables are validated at startup in the config package (Phase 2).
+spring:
+  application:
+    name: platform-pades-augmenter
+  main:
+    banner-mode: "off"
+  mvc:
+    problemdetails:
+      enabled: false
+  servlet:
+    multipart:
+      enabled: false
+
+server:
+  port: ${AUGMENTER_PORT:8080}
+  shutdown: graceful
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+
+# LLD 4.3: health and metrics on a separate management port
+management:
+  server:
+    port: ${AUGMENTER_MANAGEMENT_PORT:9090}
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+      base-path: /
+      path-mapping:
+        prometheus: metrics
+        health: healthz
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    # LLD 12.2: Spring's http.server.requests is replaced in Phase 4
+    enable:
+      http.server.requests: false
