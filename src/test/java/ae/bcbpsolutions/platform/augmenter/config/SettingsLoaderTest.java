@@ -1,0 +1,118 @@
+package ae.bcbpsolutions.platform.augmenter.config;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import ae.bcbpsolutions.platform.augmenter.testsupport.Env;
+import ae.bcbpsolutions.platform.augmenter.testsupport.TestPki;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** LLD 13: every required variable and file is validated; a bad configuration throws before readiness. */
+class SettingsLoaderTest {
+    @TempDir
+    Path dir;
+    TestPki pki;
+    Map<String, String> env;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        pki = new TestPki("http://127.0.0.1:1");
+        env = Env.valid(dir, pki, "https://openbao.example:8200/v1/pki/");
+    }
+
+    private void bad(final String contains) {
+        assertThatThrownBy(() -> SettingsLoader.load(env::get)).isInstanceOf(ConfigException.class).hasMessageContaining(contains);
+    }
+
+    @Test
+    void defaultsMatchTheLld() {
+        Settings s = SettingsLoader.load(env::get);
+        assertThat(s.port()).isEqualTo(8080);
+        assertThat(s.managementPort()).isEqualTo(9090);
+        assertThat(s.maxPdfBytes()).isEqualTo(67_108_864L);
+        assertThat(s.maxCrlBytes()).isEqualTo(10_485_760L);
+        assertThat(s.crlCacheEntries()).isEqualTo(32);
+        assertThat(s.maxConcurrent()).isEqualTo(8);
+        assertThat(s.queueWait()).isEqualTo(Duration.ofMillis(200));
+        assertThat(s.requestDeadline()).isEqualTo(Duration.ofMillis(2500));
+        assertThat(s.pkiTimeout()).isEqualTo(Duration.ofMillis(800));
+        assertThat(s.environment()).isEqualTo("dev"); // normalised like platform-gincommon
+        assertThat(s.httpProxy()).isNull();
+    }
+
+    @Test
+    void identityUsesTheGincommonVariablesAndPrecedence() {
+        env.remove("APP_ENV");
+        env.put("ENVIRONMENT", "UAT");
+        env.remove("OTEL_SERVICE_NAME");
+        env.put("APP_NAME", "svc");
+        Settings s = SettingsLoader.load(env::get);
+        assertThat(s.environment()).isEqualTo("uat");
+        assertThat(s.service()).isEqualTo("svc");
+        env.remove("APP_NAME");
+        bad("service");
+        env.put("OTEL_SERVICE_NAME", "x");
+        env.remove("OBSERVABILITY_DOMAIN");
+        bad("OBSERVABILITY_DOMAIN");
+    }
+
+    @Test
+    void everyRequiredVariableIsRequired() {
+        for (String v : new String[] {"AUGMENTER_TRUST_ROOTS_FILE", "AUGMENTER_TRUST_INTERMEDIATES_FILE", "AUGMENTER_PKI_URL_PREFIXES",
+                "AUGMENTER_PKI_CA_FILE"}) {
+            String saved = env.remove(v);
+            bad(v);
+            env.put(v, saved);
+        }
+    }
+
+    @Test
+    void numbersAndDurationsAreChecked() {
+        env.put("AUGMENTER_MAX_CONCURRENT", "zero");
+        bad("AUGMENTER_MAX_CONCURRENT");
+        env.put("AUGMENTER_MAX_CONCURRENT", "0");
+        bad("at least 1");
+        env.put("AUGMENTER_MAX_CONCURRENT", "4");
+        env.put("AUGMENTER_QUEUE_WAIT", "soon");
+        bad("AUGMENTER_QUEUE_WAIT");
+    }
+
+    @Test
+    void deadlineMustBeBelowTheCallersBudget() {
+        env.put("AUGMENTER_REQUEST_DEADLINE", "3s");
+        bad("AUGMENTER_REQUEST_DEADLINE");
+        env.put("AUGMENTER_REQUEST_DEADLINE", "2900ms");
+        assertThat(SettingsLoader.load(env::get).requestDeadline()).isEqualTo(Duration.ofMillis(2900));
+    }
+
+    @Test
+    void trustFilesAreChecked() throws Exception {
+        Path missing = dir.resolve("nope.pem");
+        env.put("AUGMENTER_PKI_CA_FILE", missing.toString());
+        bad("AUGMENTER_PKI_CA_FILE");
+        env = Env.valid(dir, pki, "https://h/v1/");
+        env.put("AUGMENTER_TRUST_ROOTS_FILE", Files.writeString(dir.resolve("empty.pem"), "nothing here").toString());
+        bad("AUGMENTER_TRUST_ROOTS_FILE");
+        env.put("AUGMENTER_TRUST_ROOTS_FILE", Files.writeString(dir.resolve("r2.pem"), TestPki.pem(pki.sealInt.cert())).toString());
+        bad("self-signed CA");
+        env = Env.valid(dir, pki, "https://h/v1/");
+        env.put("AUGMENTER_TRUST_INTERMEDIATES_FILE", Files.writeString(dir.resolve("i2.pem"), TestPki.pem(pki.root.cert())).toString());
+        bad("must not hold a self-signed");
+    }
+
+    @Test
+    void urlPrefixesMustBeAbsoluteHttpUrls() {
+        for (String p : new String[] {"relative/path", "ftp://h/x", "https://u:p@h/x", "https://h/x?q=1", " , "}) {
+            env.put("AUGMENTER_PKI_URL_PREFIXES", p);
+            bad("AUGMENTER_PKI_URL_PREFIXES");
+        }
+        env.put("AUGMENTER_PKI_URL_PREFIXES", "https://a/v1/x/, http://b:8200/y/");
+        assertThat(SettingsLoader.load(env::get).pkiUrlPrefixes()).containsExactly("https://a/v1/x/", "http://b:8200/y/");
+    }
+}

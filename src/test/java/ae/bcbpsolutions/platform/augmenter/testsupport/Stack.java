@@ -1,0 +1,71 @@
+package ae.bcbpsolutions.platform.augmenter.testsupport;
+
+import ae.bcbpsolutions.platform.augmenter.config.Settings;
+import ae.bcbpsolutions.platform.augmenter.config.SettingsLoader;
+import ae.bcbpsolutions.platform.augmenter.dss.DssExtender;
+import ae.bcbpsolutions.platform.augmenter.dss.DssServiceFactory;
+import ae.bcbpsolutions.platform.augmenter.dss.Extender;
+import ae.bcbpsolutions.platform.augmenter.extend.ExtendService;
+import ae.bcbpsolutions.platform.augmenter.extend.ShapeChecker;
+import ae.bcbpsolutions.platform.augmenter.observability.PkiMetrics;
+import ae.bcbpsolutions.platform.augmenter.pki.AllowlistDataLoader;
+import ae.bcbpsolutions.platform.augmenter.pki.CrlCache;
+import ae.bcbpsolutions.platform.augmenter.pki.PkiHttp;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.nio.file.Path;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.UnaryOperator;
+
+/** The real service stack (config, loader, DSS, extend) around a fault-injecting test PKI over plain http. */
+public final class Stack implements AutoCloseable {
+    public final TestPki pki;
+    public final PkiServer server;
+    public final Settings settings;
+    public final AllowlistDataLoader loader;
+    public final CrlCache crlCache;
+    public final ExecutorService executor = Executors.newCachedThreadPool();
+    private final Extender dss;
+
+    public Stack(final Path dir) throws Exception {
+        this(dir, m -> m, null);
+    }
+
+    public Stack(final Path dir, final UnaryOperator<Map<String, String>> tweak, final String prefixOverride) throws Exception {
+        int port = PkiServer.freePort();
+        String base = "http://127.0.0.1:" + port;
+        pki = new TestPki(base);
+        server = new PkiServer(pki, port);
+        Map<String, String> env = tweak.apply(Env.valid(dir, pki, prefixOverride == null ? base + "/" : prefixOverride));
+        settings = SettingsLoader.load(env::get);
+        PkiMetrics metrics = new PkiMetrics(new SimpleMeterRegistry());
+        crlCache = new CrlCache(settings.crlCacheEntries(), System::currentTimeMillis, metrics);
+        loader = new AllowlistDataLoader(settings.pkiUrlPrefixes(), PkiHttp.client(settings.pkiCaFile(), null), settings.pkiTimeout(),
+                settings.maxCrlBytes(), crlCache, metrics);
+        dss = new DssExtender(DssServiceFactory.create(settings, loader));
+    }
+
+    public ExtendService service() {
+        return service(dss);
+    }
+
+    /** A generous deadline: cold JIT and class loading can exceed the production 2.5 s on a loaded CI host. */
+    public ExtendService service(final Extender e) {
+        return service(e, java.time.Duration.ofSeconds(30));
+    }
+
+    public ExtendService service(final Extender e, final java.time.Duration deadline) {
+        return new ExtendService(new ShapeChecker(), e, executor, deadline);
+    }
+
+    public Extender dss() {
+        return dss;
+    }
+
+    @Override
+    public void close() {
+        server.stop();
+        executor.shutdownNow();
+    }
+}

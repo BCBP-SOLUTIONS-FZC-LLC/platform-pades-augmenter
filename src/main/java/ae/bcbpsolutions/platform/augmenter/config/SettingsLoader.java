@@ -1,0 +1,141 @@
+package ae.bcbpsolutions.platform.augmenter.config;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.cert.X509Certificate;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Function;
+import org.springframework.boot.convert.DurationStyle;
+
+/**
+ * Reads and validates LLD 13 settings. Any problem throws {@link ConfigException} so the pod stops before
+ * readiness. No network connection is made here.
+ */
+public final class SettingsLoader {
+    private final Function<String, String> env;
+
+    private SettingsLoader(final Function<String, String> env) {
+        this.env = env;
+    }
+
+    public static Settings load(final Function<String, String> env) {
+        return new SettingsLoader(env).build();
+    }
+
+    private String raw(final String name) {
+        String v = env.apply(name);
+        return v == null || v.isBlank() ? null : v.trim();
+    }
+
+    private String required(final String name) {
+        String v = raw(name);
+        if (v == null) {
+            throw new ConfigException(name + " is required");
+        }
+        return v;
+    }
+
+    private String first(final String label, final String... names) {
+        for (String n : names) {
+            String v = raw(n);
+            if (v != null) {
+                return v;
+            }
+        }
+        throw new ConfigException(label + " is required (one of " + String.join(", ", names) + ")");
+    }
+
+    private long num(final String name, final long def, final long min) {
+        String v = raw(name);
+        long n;
+        try {
+            n = v == null ? def : Long.parseLong(v);
+        } catch (NumberFormatException e) {
+            throw new ConfigException(name + " must be an integer");
+        }
+        if (n < min) {
+            throw new ConfigException(name + " must be at least " + min);
+        }
+        return n;
+    }
+
+    private Duration dur(final String name, final String def) {
+        String v = raw(name);
+        try {
+            return DurationStyle.detectAndParse(v == null ? def : v);
+        } catch (IllegalArgumentException e) {
+            throw new ConfigException(name + " must be a duration such as 800ms");
+        }
+    }
+
+    private Path file(final String name) {
+        Path p = Path.of(required(name));
+        if (!Files.isRegularFile(p) || !Files.isReadable(p)) {
+            throw new ConfigException(name + ": file not readable: " + p);
+        }
+        return p;
+    }
+
+    private Settings build() {
+        // Identity: same variables and precedence as platform-gincommon (LLD 12.1).
+        String domain = required("OBSERVABILITY_DOMAIN");
+        String environment = first("environment", "APP_ENV", "ENVIRONMENT").toLowerCase(java.util.Locale.ROOT);
+        String service = first("service", "OTEL_SERVICE_NAME", "APP_NAME");
+
+        Path roots = file("AUGMENTER_TRUST_ROOTS_FILE");
+        Path inters = file("AUGMENTER_TRUST_INTERMEDIATES_FILE");
+        Path ca = file("AUGMENTER_PKI_CA_FILE");
+        List<X509Certificate> rootCerts = PemFiles.certificates("AUGMENTER_TRUST_ROOTS_FILE", roots);
+        for (X509Certificate c : rootCerts) {
+            if (!PemFiles.selfSigned(c) || c.getBasicConstraints() < 0) {
+                throw new ConfigException("AUGMENTER_TRUST_ROOTS_FILE must hold only self-signed CA certificates");
+            }
+        }
+        for (X509Certificate c : PemFiles.certificates("AUGMENTER_TRUST_INTERMEDIATES_FILE", inters)) {
+            if (PemFiles.selfSigned(c)) {
+                throw new ConfigException("AUGMENTER_TRUST_INTERMEDIATES_FILE must not hold a self-signed certificate");
+            }
+        }
+        PemFiles.certificates("AUGMENTER_PKI_CA_FILE", ca);
+
+        List<String> prefixes = new ArrayList<>();
+        for (String p : required("AUGMENTER_PKI_URL_PREFIXES").split(",")) {
+            String t = p.trim();
+            if (!t.isEmpty()) {
+                prefixes.add(checkPrefix(t));
+            }
+        }
+        if (prefixes.isEmpty()) {
+            throw new ConfigException("AUGMENTER_PKI_URL_PREFIXES is required");
+        }
+
+        Duration deadline = dur("AUGMENTER_REQUEST_DEADLINE", "2500ms");
+        if (deadline.compareTo(Settings.CALLER_BUDGET) >= 0 || deadline.isNegative() || deadline.isZero()) {
+            throw new ConfigException("AUGMENTER_REQUEST_DEADLINE must be positive and below the caller's 3s budget");
+        }
+        return new Settings(domain, service, environment,
+                (int) num("AUGMENTER_PORT", 8080, 0), (int) num("AUGMENTER_MANAGEMENT_PORT", 9090, 0),
+                roots, inters, List.copyOf(prefixes), ca,
+                dur("AUGMENTER_PKI_TIMEOUT", "800ms"),
+                num("AUGMENTER_MAX_PDF_BYTES", 64L * 1024 * 1024, 1),
+                num("AUGMENTER_MAX_CRL_BYTES", 10L * 1024 * 1024, 1),
+                (int) num("AUGMENTER_CRL_CACHE_ENTRIES", 32, 1),
+                (int) num("AUGMENTER_MAX_CONCURRENT", 8, 1),
+                dur("AUGMENTER_QUEUE_WAIT", "200ms"), deadline, raw("AUGMENTER_HTTP_PROXY"));
+    }
+
+    private static String checkPrefix(final String p) {
+        try {
+            java.net.URI u = java.net.URI.create(p);
+            if (!u.isAbsolute() || u.getHost() == null || u.getUserInfo() != null || u.getRawQuery() != null
+                    || u.getRawFragment() != null || (!"https".equals(u.getScheme()) && !"http".equals(u.getScheme()))) {
+                throw new IllegalArgumentException();
+            }
+            return p;
+        } catch (IllegalArgumentException e) {
+            throw new ConfigException("AUGMENTER_PKI_URL_PREFIXES: not an absolute http(s) URL prefix: " + p);
+        }
+    }
+}
