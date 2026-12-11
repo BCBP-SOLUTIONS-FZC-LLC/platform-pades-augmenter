@@ -7,7 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-> **Versioning:** the first release will be `v1.0.0`. From then on a change to the request, the response or the error codes of `POST /v1/extend` is a **new path version** (`/v2/extend`) served alongside `/v1` until `platform-sealing` has moved, not a minor release. **Nothing is tagged yet**: move these entries into a `## [1.0.0] - YYYY-MM-DD` section when a maintainer tags it (`release.yml` refuses a tag without one). The release also needs the EU DSS licence answer from Legal (AUG-OQ-1) before the first production deployment.
+### Not yet
+
+- **Production sizing:** the DEV load run after deployment, Tender's peak rate and PDF size distribution, and the CPU-limit decision (LLD §14.1 says none; the proposal lists 2 CPU) (delta report, section B).
+- **An image push:** `release.yml` builds and attaches SBOMs but pushes no image; the registry is Platform's to name.
+- **Governance ratification** of the `platform_pades_augment_*` metrics (status `proposed`), the domain vocabulary value (the fixtures use `documents`), and the log-field contract (`ts` ISO-8601 versus epoch) (delta D11, D13).
+- **LLD rev 0.8** is only partly applied (§6.1, §6.3, §7.1, §7.2 detail), and the `platform-sealing` §7.5.2 edits are applied in that repository (delta D18, section C).
+- **A real production PKI:** the evidence form (OCSP or the Root CRL for the intermediates) depends on the certificates OpenBao issues; both satisfy `platform-sealing` §7.5.3.
+
+## [1.0.0] - 2026-12-12
+
+> **Versioning:** `/v1/extend` is stable from `v1.0.0`. A change to the request, the response or the error codes is a **new path version** (`/v2/extend`) served alongside `/v1` until `platform-sealing` has moved, not a minor release. `release.yml` refuses a tag without a section here.
 
 ### Added
 
@@ -68,21 +78,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Callers:** Istio STRICT mTLS and an `AuthorizationPolicy` for the adopters' service accounts only; the application does not check caller identity itself.
 - **Supply chain:** OWASP Dependency-Check (blocking at CVSS 7; the NVD is the source, the Sonatype OSS Index analyzer is off because it answers 401 without an account), the licence allowlist, Trivy on the image (HIGH and CRITICAL block), CycloneDX SBOMs, a weekly rebuild on the patched base image (LLD §17).
 - **Accepted limits, recorded in `docs/delta/lld-delta-report.md`:** the output is not byte-reproducible (the second `/ID` element and the `/Certs` order vary per run); an abandoned worker keeps its thread and counts against the concurrency limit until it ends (delta D19); heap and slot sizing is a local-baseline proposal until the DEV load run.
-
-### Not yet
-
 - **EU DSS licence (AUG-OQ-1): approved by Legal, with no further obligations** (confirmed 2026-12-11; closed, delta D16). `THIRD-PARTY-NOTICES.md` carries the LGPL-2.1 text and the use terms and ships in the image.
-- **Production sizing:** the DEV load run after deployment, Tender's peak rate and PDF size distribution, and the CPU-limit decision (LLD §14.1 says none; the proposal lists 2 CPU) (delta report, section B).
-- **An image push:** `release.yml` builds and attaches SBOMs but pushes no image; the registry is Platform's to name.
-- **Governance ratification** of the `platform_pades_augment_*` metrics (status `proposed`), the domain vocabulary value (the fixtures use `documents`), and the log-field contract (`ts` ISO-8601 versus epoch) (delta D11, D13).
-- **LLD rev 0.8** is only partly applied (§6.1, §6.3, §7.1, §7.2 detail), and the `platform-sealing` §7.5.2 edits are applied in that repository (delta D18, section C).
-- **A real production PKI:** the evidence form (OCSP or the Root CRL for the intermediates) depends on the certificates OpenBao issues; both satisfy `platform-sealing` §7.5.3.
 
-<!--
-  Link references. No version is tagged yet, so [Unreleased] points at the
-  commit history. When v1.0.0 is tagged, add:
-    [1.0.0]: https://github.com/BCBP-SOLUTIONS-FZC-LLC/platform-pades-augmenter/releases/tag/v1.0.0
-  and point [Unreleased] at compare/v1.0.0...HEAD.
--->
 
-[Unreleased]: https://github.com/BCBP-SOLUTIONS-FZC-LLC/platform-pades-augmenter/commits/main
+[Unreleased]: https://github.com/BCBP-SOLUTIONS-FZC-LLC/platform-pades-augmenter/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/BCBP-SOLUTIONS-FZC-LLC/platform-pades-augmenter/releases/tag/v1.0.0
