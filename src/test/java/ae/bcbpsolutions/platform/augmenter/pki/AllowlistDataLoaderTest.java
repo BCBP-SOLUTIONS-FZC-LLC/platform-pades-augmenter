@@ -160,6 +160,52 @@ class AllowlistDataLoaderTest {
     }
 
     @Test
+    void anExpiredBudgetFailsAtOnceWithoutAnyRequest() {
+        ae.bcbpsolutions.platform.augmenter.limits.RequestBudget.start(Duration.ofMillis(100)); // the margin leaves nothing
+        try {
+            long t0 = System.nanoTime();
+            assertThatThrownBy(() -> loader.get(base + "/pki/ok"))
+                    .isInstanceOfSatisfying(PkiFetchException.class, e -> assertThat(e.reason()).isEqualTo(PkiReason.PKI_UNREACHABLE));
+            assertThat(Duration.ofNanos(System.nanoTime() - t0)).isLessThan(Duration.ofMillis(50));
+            assertThat(failures).containsExactly("pki_unreachable");
+        } finally {
+            ae.bcbpsolutions.platform.augmenter.limits.RequestBudget.clear();
+        }
+    }
+
+    @Test
+    void theAttemptTimeoutIsCappedByTheBudgetAndThereIsNoRetryPastIt() throws Exception {
+        // A server that never answers, a read timeout of 800 ms and a budget of 450 ms (350 ms after the margin): one capped attempt.
+        com.sun.net.httpserver.HttpServer hang = com.sun.net.httpserver.HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        hang.createContext("/", x -> {
+            try {
+                release.await();
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+            }
+            x.close();
+        });
+        hang.start();
+        ae.bcbpsolutions.platform.augmenter.limits.RequestBudget.start(Duration.ofMillis(450));
+        try {
+            String url = "http://127.0.0.1:" + hang.getAddress().getPort() + "/x";
+            TestPki pki = new TestPki("http://x");
+            Path ca = Files.writeString(dir.resolve("ca5.pem"), TestPki.pem(pki.root.cert()));
+            AllowlistDataLoader l = new AllowlistDataLoader(List.of(url), PkiHttp.client(ca, null), Duration.ofMillis(800), 1000,
+                    new CrlCache(1, System::currentTimeMillis, PkiObserver.NONE), PkiObserver.NONE);
+            long t0 = System.nanoTime();
+            assertThatThrownBy(() -> l.post(url, new byte[0])).isInstanceOf(PkiFetchException.class);
+            // Without the budget this is 2 x 800 ms. With it: the one attempt ends at about 350 ms and no retry starts.
+            assertThat(Duration.ofNanos(System.nanoTime() - t0)).isLessThan(Duration.ofMillis(700));
+        } finally {
+            ae.bcbpsolutions.platform.augmenter.limits.RequestBudget.clear();
+            release.countDown();
+            hang.stop(0);
+        }
+    }
+
+    @Test
     void unreachableHostIsPkiUnreachable() throws Exception {
         TestPki pki = new TestPki("http://x");
         Path ca = Files.writeString(dir.resolve("ca2.pem"), TestPki.pem(pki.root.cert()));

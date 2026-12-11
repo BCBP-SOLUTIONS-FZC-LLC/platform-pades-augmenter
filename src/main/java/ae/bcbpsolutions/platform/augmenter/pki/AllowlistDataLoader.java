@@ -11,6 +11,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import ae.bcbpsolutions.platform.augmenter.limits.RequestBudget;
 import java.util.List;
 import java.util.Locale;
 import javax.net.ssl.SSLException;
@@ -26,6 +27,9 @@ public final class AllowlistDataLoader implements DataLoader {
 
     private final transient List<String> prefixes;
     private final transient HttpClient http;
+    /** Below this a request cannot finish; the fetch fails at once instead of timing out. */
+    private static final Duration MIN_ATTEMPT = Duration.ofMillis(50);
+
     private final transient Duration readTimeout;
     private final transient long maxCrlBytes;
     private final transient CrlCache crlCache;
@@ -133,8 +137,15 @@ public final class AllowlistDataLoader implements DataLoader {
         long t0 = System.nanoTime();
         PkiFetchException failure = null;
         for (int attempt = 0; attempt < 2; attempt++) {
+            // The request's time is shared by every fetch of one extension: no attempt may start, or last, past it.
+            Duration left = RequestBudget.remaining();
+            if (left != null && left.compareTo(MIN_ATTEMPT) < 0) {
+                failure = new PkiFetchException(PkiReason.PKI_UNREACHABLE, "no time left in the request budget", null);
+                break;
+            }
+            Duration timeout = left != null && left.compareTo(readTimeout) < 0 ? left : readTimeout;
             try {
-                byte[] out = once(url, body, cap);
+                byte[] out = once(url, body, cap, timeout);
                 observer.call(dependency, operation, "success", System.nanoTime() - t0);
                 return out;
             } catch (Retryable r) {
@@ -160,8 +171,8 @@ public final class AllowlistDataLoader implements DataLoader {
         }
     }
 
-    private byte[] once(final String url, final byte[] body, final long cap) {
-        HttpRequest.Builder rb = HttpRequest.newBuilder(URI.create(url)).timeout(readTimeout);
+    private byte[] once(final String url, final byte[] body, final long cap, final Duration timeout) {
+        HttpRequest.Builder rb = HttpRequest.newBuilder(URI.create(url)).timeout(timeout);
         if (body == null) {
             rb.GET();
         } else {

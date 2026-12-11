@@ -17,9 +17,11 @@ graph LR
     config --> observability
     config --> pki
     extend --> dss
+    extend --> limits
     extend --> observability
     dss --> config
     pki --> config
+    pki --> limits
     pki --> observability
     observability --> dss
     observability --> limits

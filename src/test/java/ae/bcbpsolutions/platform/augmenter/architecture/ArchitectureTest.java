@@ -28,9 +28,9 @@ class ArchitectureTest {
     private static final Map<String, Set<String>> ALLOWED = Map.of(
             "api", Set.of("config", "extend", "limits", "observability"),
             "config", Set.of("dss", "extend", "limits", "observability", "pki"),
-            "extend", Set.of("dss", "observability"),
+            "extend", Set.of("dss", "limits", "observability"),
             "dss", Set.of("config"),
-            "pki", Set.of("config", "observability"),
+            "pki", Set.of("config", "limits", "observability"),
             "limits", Set.of(),
             "observability", Set.of("dss", "limits", "pki"));
 

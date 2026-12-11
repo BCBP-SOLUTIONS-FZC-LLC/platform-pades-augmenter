@@ -3,6 +3,7 @@ package ae.bcbpsolutions.platform.augmenter.extend;
 import ae.bcbpsolutions.platform.augmenter.dss.EvidenceRecorder;
 import ae.bcbpsolutions.platform.augmenter.dss.Extender;
 import ae.bcbpsolutions.platform.augmenter.dss.RequestContext;
+import ae.bcbpsolutions.platform.augmenter.limits.RequestBudget;
 import ae.bcbpsolutions.platform.augmenter.observability.Spans;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.context.Context;
@@ -71,7 +72,7 @@ public final class ExtendService {
     private byte[] run(final byte[] pdf, final Duration limit) {
         Future<byte[]> f;
         try {
-            f = executor.submit(Context.current().wrap(() -> extendNow(pdf)));
+            f = executor.submit(Context.current().wrap(() -> extendNow(pdf, limit)));
         } catch (java.util.concurrent.RejectedExecutionException e) {
             throw ExtendException.unavailable("busy", 503, "no capacity is available", null);
         }
@@ -92,8 +93,16 @@ public final class ExtendService {
         }
     }
 
-    /** The extension itself, on the calling thread. Package-visible for tests. */
+    /** The extension itself, on the calling thread, with no time budget. Package-visible for tests. */
     byte[] extendNow(final byte[] pdf) {
+        return extendNow(pdf, null);
+    }
+
+    /** @param limit the time this extension may take; the PKI fetches share it (null: unlimited) */
+    byte[] extendNow(final byte[] pdf, final Duration limit) {
+        if (limit != null) {
+            RequestBudget.start(limit);
+        }
         try (RequestContext ctx = RequestContext.open()) {
             Shape shape = shapeChecker.check(pdf);
             byte[] out;
@@ -115,6 +124,8 @@ public final class ExtendService {
                 throw fromVerdict(gap, shape);
             }
             return out;
+        } finally {
+            RequestBudget.clear();
         }
     }
 

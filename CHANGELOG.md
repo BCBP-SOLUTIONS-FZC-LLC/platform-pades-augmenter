@@ -45,6 +45,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **PKI retry budget (D26):** the PKI fetches share the request's time. A slow PKI can no longer spend the read timeout twice per URL past the deadline: attempts are capped by what is left, and none starts with under 50 ms left. The failure is `evidence_unavailable` / `pki_unreachable` instead of the deadline's `internal`.
+- **Version (decided):** `pom.xml` is `1.0.0-SNAPSHOT`, matching the chart's `appVersion` `1.0.0`. `release.yml` now refuses a tag whose base version differs from the chart's `appVersion`, or from the pom's version or its `-SNAPSHOT`.
+
 - **Remaining review items (D25):** CRL entries match by issuer and serial; the self-check growth cap follows `AUGMENTER_MAX_CRL_BYTES`; the request deadline covers queue wait, upload and extension together; an unreadable CRL is `pki_invalid_response`; both base images are pinned by digest (update them with `/dependency-bump`).
 
 - **Chain check and memory check:** a signer or timestamp certificate that does not chain to the Platform Root is now `bad_input` (400, reason `bad_pdf`), not a retried `evidence_unavailable` (D22). Startup fails, naming the settings, when the worst case (`AUGMENTER_MAX_PDF_BYTES` x 5 x `AUGMENTER_MAX_CONCURRENT`, plus the CRL cache) does not fit the heap (D23). The built-in defaults are lowered to 20 MiB and 4 slots (D24), so they fit the image's 2 GiB heap; the chart deploys 4 slots too (it deployed 8).
