@@ -1,0 +1,110 @@
+# Reusable workflow — test gate.
+# Unit, integration and contract tests (LLD 15) with the JaCoCo gate (>= 90 % on
+# extend, dss, pki and api, LLD 17.1), the CycloneDX SBOM, the metrics
+# conformance check (LLD 12.6, check 1; the log check runs inside the tests), and
+# the end-to-end suite against the built image (non-root, read-only root).
+# Called by ci.yml and release.yml. Gates the release.
+name: Validate / Test
+
+"on":
+  workflow_call:
+    inputs:
+      ref:
+        description: 'Git ref to check out (leave empty to use the caller ref)'
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+  GOPRIVATE: github.com/BCBP-SOLUTIONS-FZC-LLC/*
+  GONOSUMDB: github.com/BCBP-SOLUTIONS-FZC-LLC/*
+
+jobs:
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # A tag or commit of platform-gincommon that has `metricslint check`. Bump deliberately.
+      GINCOMMON_REF: c726ae2
+    steps:
+      - name: Checkout
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          persist-credentials: false
+          token: ${{ secrets.CI_REPO_READ_TOKEN || github.token }}
+
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Set up Go (metricslint)
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version: stable
+          cache: false
+
+      - name: Private module access
+        run: git config --global url."https://x-access-token:${{ secrets.GO_PRIVATE_TOKEN }}@github.com/".insteadOf "https://github.com/"
+
+      # Mandatory blocking gate: unit, integration and contract tests, with the
+      # JaCoCo check bound to verify. Static analysis runs in validate-quality,
+      # so it is skipped here. Do NOT lower the coverage threshold in pom.xml.
+      - name: Tests and coverage gate
+        run: ./mvnw -B -ntp -Dcheckstyle.skip -Dspotbugs.skip verify
+
+      # LLD 12.6 check 1: the /metrics scrape written by AugmenterContextTest,
+      # against the pinned registry.
+      - name: Metrics conformance (metricslint)
+        run: scripts/conformance-metrics.sh
+
+      - name: Upload SBOM
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: sbom-maven-${{ github.sha }}
+          path: target/*-cyclonedx.json
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: coverage-report-${{ github.sha }}
+          path: target/site/jacoco/
+          if-no-files-found: ignore
+          retention-days: 30
+
+  # The built image, run as it is deployed (src/test/.../e2e). It needs Docker.
+  e2e:
+    name: e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          persist-credentials: false
+          token: ${{ secrets.CI_REPO_READ_TOKEN || github.token }}
+
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Build the image
+        run: docker build --pull -t platform-pades-augmenter:dev .
+
+      - name: End-to-end tests
+        run: ./mvnw -B -ntp -Pe2e -Dcheckstyle.skip -Dspotbugs.skip -Djacoco.skip=true test

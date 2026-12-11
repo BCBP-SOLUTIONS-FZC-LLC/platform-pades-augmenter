@@ -1,0 +1,90 @@
+# Reusable workflow — quality gate.
+# workflow hygiene · Checkstyle + SpotBugs (blocking) · licence allowlist (LLD
+# 17.1, AUG-OQ-1) · Helm lint and schema validation of the rendered manifests.
+# Called by ci.yml and release.yml. Must pass before a release; does NOT gate
+# the tests (those are validate-test.yml).
+name: Validate / Quality
+
+"on":
+  workflow_call:
+    inputs:
+      ref:
+        description: 'Git ref to check out (leave empty to use the caller ref)'
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+
+jobs:
+  quality:
+    name: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          persist-credentials: false
+          token: ${{ secrets.CI_REPO_READ_TOKEN || github.token }}
+
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      # Workflow files must use literal operators, not HTML entity encodings.
+      - name: Reject HTML-escaped operators in workflow files
+        run: |
+          if grep -REn '&(gt|lt|amp);' .github/workflows/ .github/scripts/; then
+            echo "::error::Workflow or script files contain HTML entities. Use literal operators instead."
+            exit 1
+          fi
+
+      # Checkstyle and SpotBugs are bound to verify and block. Tests run in
+      # validate-test, so they are skipped here, with the coverage check.
+      - name: Static analysis (Checkstyle, SpotBugs)
+        run: |
+          if ! ./mvnw -B -ntp -DskipTests -Djacoco.skip=true verify; then
+            echo "::error title=Static analysis::Checkstyle or SpotBugs failed — run './mvnw verify' locally."
+            exit 1
+          fi
+
+      - name: Licence allowlist
+        run: ./mvnw -B -ntp -Plicense-check -DskipTests verify
+
+  manifests:
+    name: manifests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          persist-credentials: false
+          token: ${{ secrets.CI_REPO_READ_TOKEN || github.token }}
+
+      - name: Set up Helm
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+
+      - name: Helm lint and render
+        run: |
+          chart=deploy/helm/platform-pades-augmenter
+          helm lint "$chart" -f "$chart/ci-values.yaml"
+          for v in values-dev.yaml ""; do
+            helm template r "$chart" -f "$chart/ci-values.yaml" ${v:+-f "$chart/$v"} >> /tmp/render.yaml
+            echo '---' >> /tmp/render.yaml
+          done
+
+      - name: Validate the rendered manifests
+        run: |
+          curl -fsSL https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz | tar xz kubeconform
+          ./kubeconform -strict -ignore-missing-schemas -summary /tmp/render.yaml
