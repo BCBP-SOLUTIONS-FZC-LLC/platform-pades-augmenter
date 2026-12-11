@@ -21,9 +21,17 @@ public final class ExtendService {
     private final Extender extender;
     private final ExecutorService executor;
     private final Duration deadline;
+    private final long maxGrowth;
 
     public ExtendService(final ShapeChecker shapeChecker, final Extender extender, final ExecutorService executor,
             final Duration deadline) {
+        this(shapeChecker, extender, executor, deadline, SelfCheck.MAX_GROWTH);
+    }
+
+    /** @param maxGrowth the self-check's cap on what the update may add */
+    public ExtendService(final ShapeChecker shapeChecker, final Extender extender, final ExecutorService executor,
+            final Duration deadline, final long maxGrowth) {
+        this.maxGrowth = maxGrowth;
         this.shapeChecker = shapeChecker;
         this.extender = extender;
         this.executor = executor;
@@ -32,10 +40,22 @@ public final class ExtendService {
 
     /** Runs the extension on a worker; on deadline the worker is interrupted and the call fails with unavailable. */
     public byte[] extend(final byte[] pdf) {
+        return extend(pdf, deadline);
+    }
+
+    /**
+     * As {@link #extend(byte[])}, within {@code budget} when that is shorter than the deadline: the caller's 3 s covers the
+     * queue wait and the upload too, so the controller passes what is left of the request deadline.
+     */
+    public byte[] extend(final byte[] pdf, final Duration budget) {
+        Duration limit = budget.compareTo(deadline) < 0 ? budget : deadline;
+        if (limit.isNegative() || limit.isZero()) {
+            throw ExtendException.unavailable("internal", 503, "the request deadline passed", null);
+        }
         // The agent owns the server span's name ("POST /*"); augmenter.extend is its child and carries the outcome.
         Span span = Spans.start(Spans.EXTEND);
         try (Scope ignored = span.makeCurrent()) {
-            byte[] out = run(pdf);
+            byte[] out = run(pdf, limit);
             Spans.result(span, true, null, null);
             Spans.sizes(span, pdf.length, out.length);
             return out;
@@ -48,7 +68,7 @@ public final class ExtendService {
         }
     }
 
-    private byte[] run(final byte[] pdf) {
+    private byte[] run(final byte[] pdf, final Duration limit) {
         Future<byte[]> f;
         try {
             f = executor.submit(Context.current().wrap(() -> extendNow(pdf)));
@@ -56,7 +76,7 @@ public final class ExtendService {
             throw ExtendException.unavailable("busy", 503, "no capacity is available", null);
         }
         try {
-            return f.get(deadline.toMillis(), TimeUnit.MILLISECONDS);
+            return f.get(Math.max(1, limit.toMillis()), TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
             f.cancel(true);
             throw ExtendException.unavailable("internal", 503, "the request deadline passed", null);
@@ -86,7 +106,7 @@ public final class ExtendService {
             if (v != null) {
                 throw fromVerdict(v, shape);
             }
-            String breach = SelfCheck.verify(pdf, out);
+            String breach = SelfCheck.verify(pdf, out, maxGrowth);
             if (breach != null) {
                 throw ExtendException.unavailable("self_check_failed", 500, "output failed the self-check", null);
             }
@@ -99,7 +119,7 @@ public final class ExtendService {
     }
 
     private static EvidenceRecorder.Verdict verdict(final RequestContext ctx, final Shape shape) {
-        return ctx.recorder().verdict(shape.signatureTime(), shape::chainOf, shape.chainBySerial(), shape.leafIds());
+        return ctx.recorder().verdict(shape.signatureTime(), shape::chainOf, shape.chainByCert(), shape.leafIds());
     }
 
     private static ExtendException fromVerdict(final EvidenceRecorder.Verdict v, final Shape shape) {

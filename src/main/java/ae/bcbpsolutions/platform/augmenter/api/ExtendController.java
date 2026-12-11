@@ -76,7 +76,7 @@ public class ExtendController {
                 // 2. Read
                 byte[] in;
                 try {
-                    in = BodyReader.read(req.getInputStream(), maxPdfBytes, declared, System.nanoTime() + readDeadline.toNanos());
+                    in = BodyReader.read(req.getInputStream(), maxPdfBytes, declared, t0 + readDeadline.toNanos());
                 } catch (IOException e) {
                     // A slow sender or a client that went away is the client's problem, not a service error.
                     throw ExtendException.badInput("bad_pdf", "the request body could not be read in time");
@@ -86,7 +86,7 @@ public class ExtendController {
                 }
                 inBytes = in.length;
                 // 3 to 8
-                byte[] out = service.extend(in);
+                byte[] out = service.extend(in, readDeadline.minusNanos(System.nanoTime() - t0));
                 // 9. Answer
                 done(id, true, null, null, inBytes, out.length, t0, null);
                 return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).contentLength(out.length).body(out);

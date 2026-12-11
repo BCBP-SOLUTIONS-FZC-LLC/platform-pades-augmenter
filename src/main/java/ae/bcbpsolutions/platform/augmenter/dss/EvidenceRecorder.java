@@ -1,7 +1,6 @@
 package ae.bcbpsolutions.platform.augmenter.dss;
 
 import eu.europa.esig.dss.enumerations.CertificateStatus;
-import java.math.BigInteger;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -31,14 +30,14 @@ public final class EvidenceRecorder {
     }
 
     private final List<Rec> recs = new CopyOnWriteArrayList<>();
-    private final Set<BigInteger> crlRevoked = ConcurrentHashMap.newKeySet();
+    private final Set<CertKey> crlRevoked = ConcurrentHashMap.newKeySet();
 
     public void record(final Rec r) {
         recs.add(r);
     }
 
-    public void crlRevokedSerial(final BigInteger serial) {
-        crlRevoked.add(serial);
+    public void crlRevoked(final CertKey cert) {
+        crlRevoked.add(cert);
     }
 
     public List<Rec> records() {
@@ -73,13 +72,13 @@ public final class EvidenceRecorder {
      *
      * @param t            signature time (the timestamp's genTime)
      * @param chainOf      maps a DSS certificate id to "signer" or "tsa"
-     * @param chainBySerial chain of each certificate of the document, by serial, for CRL entries
+     * @param chainByCert  chain of each certificate of the document, by issuer and serial, for CRL entries
      * @param leafIds      DSS ids of the two end-entity certificates (OCSP freshness applies to them)
      */
-    public Verdict verdict(final Date t, final Function<String, String> chainOf, final Map<BigInteger, String> chainBySerial,
+    public Verdict verdict(final Date t, final Function<String, String> chainOf, final Map<CertKey, String> chainByCert,
             final Set<String> leafIds) {
-        for (BigInteger serial : crlRevoked) {
-            String chain = chainBySerial.get(serial);
+        for (CertKey cert : crlRevoked) {
+            String chain = chainByCert.get(cert);
             if (chain != null) {
                 return new Verdict(Kind.REVOKED, chain, null);
             }

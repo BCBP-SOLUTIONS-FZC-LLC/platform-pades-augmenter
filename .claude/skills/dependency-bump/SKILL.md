@@ -16,7 +16,7 @@ Arguments: `$ARGUMENTS` (optional). **Use only the dependencies of LLD §3.1 and
 
 ## 2. Bump
 
-Edit the version in `pom.xml` (a property, or the BOM version), then `scripts/mvn.sh -B -ntp clean verify`. Use `clean` after a dependency change. A base-image bump edits `FROM gcr.io/distroless/java21-debian13:nonroot` in the `Dockerfile` (keep non-root and Debian 13); an OTel agent bump changes `OTEL_AGENT_VERSION` **and** `OTEL_AGENT_SHA256` together (take the checksum from the release page, never compute it from an unverified download).
+Edit the version in `pom.xml` (a property, or the BOM version), then `scripts/mvn.sh -B -ntp clean verify`. Use `clean` after a dependency change. A base-image bump edits the `FROM` lines in the `Dockerfile`, which are pinned **by digest** (`docker buildx imagetools inspect <image:tag>` prints it; update the tag and the digest together; keep non-root and Debian 13, and the `eclipse-temurin` digest is the same in both build stages); an OTel agent bump changes `OTEL_AGENT_VERSION` **and** `OTEL_AGENT_SHA256` together (take the checksum from the release page, never compute it from an unverified download).
 
 A suppression in `config/dependency-check-suppressions.xml` is **never** the first answer: upgrade, or exclude an unused transitive dependency (as D3 did for DSS's Apache HttpClient 5). A suppression needs a reason, an owner and an expiry date, and the user's approval.
 

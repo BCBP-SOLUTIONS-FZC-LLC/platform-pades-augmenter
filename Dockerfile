@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # LLD 3.1, 14.1: distroless Java 21, non-root, read-only root filesystem (set by the Deployment).
-FROM eclipse-temurin:21-jdk AS build
+FROM eclipse-temurin:21-jdk@sha256:a23dfdaf46f0fed2a5332565fe504fc02cfe0149ca68f6a58722ab96020cf68d AS build
 WORKDIR /src
 COPY .mvn .mvn
 COPY mvnw pom.xml ./
@@ -13,13 +13,13 @@ RUN ./mvnw -B -ntp -q -DskipTests -Dcheckstyle.skip -Dspotbugs.skip -Djacoco.ski
 
 # OpenTelemetry Java agent (LLD 12.5, 14.1): pinned by version and SHA-256. GitHub publishes no checksum file for it, so the
 # digest below was computed when the version was chosen; verify it again on every bump (docs/runbooks in README).
-FROM eclipse-temurin:21-jdk AS otel
+FROM eclipse-temurin:21-jdk@sha256:a23dfdaf46f0fed2a5332565fe504fc02cfe0149ca68f6a58722ab96020cf68d AS otel
 ARG OTEL_AGENT_VERSION=2.34.0
 ARG OTEL_AGENT_SHA256=da44154cea128257779c8a782b9651fd7c0c6aa177cd3810f9a867ac8509555d
 RUN curl -fsSL -o /otel.jar "https://github.com/open-telemetry/opentelemetry-java-instrumentation/releases/download/v${OTEL_AGENT_VERSION}/opentelemetry-javaagent.jar" \
  && echo "${OTEL_AGENT_SHA256}  /otel.jar" | sha256sum -c -
 
-FROM gcr.io/distroless/java21-debian13:nonroot
+FROM gcr.io/distroless/java21-debian13:nonroot@sha256:249e69f52732caa6fe4d316fbad209a624ca9652f9c3f61a0dfc91105bdee0e3
 WORKDIR /app
 COPY --from=build /layers/dependencies/ ./
 COPY --from=build /layers/spring-boot-loader/ ./

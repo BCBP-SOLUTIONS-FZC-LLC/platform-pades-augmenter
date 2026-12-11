@@ -18,10 +18,15 @@ public final class SelfCheck {
 
     /** @return null when sound, otherwise a short, content-free description of the breach */
     public static String verify(final byte[] in, final byte[] out) {
+        return verify(in, out, MAX_GROWTH);
+    }
+
+    /** @param maxGrowth the most the update may add: the largest CRL the service accepts plus the rest of the DSS */
+    public static String verify(final byte[] in, final byte[] out, final long maxGrowth) {
         if (out.length <= in.length) {
             return "output is not longer than the input";
         }
-        if (out.length - in.length > MAX_GROWTH) {
+        if (out.length - in.length > maxGrowth) {
             return "update is larger than the allowed growth";
         }
         if (!Arrays.equals(in, 0, in.length, out, 0, in.length)) {

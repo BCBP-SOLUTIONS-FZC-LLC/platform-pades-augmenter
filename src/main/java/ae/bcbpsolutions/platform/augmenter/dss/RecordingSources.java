@@ -47,10 +47,11 @@ public final class RecordingSources {
                                 .generateCRL(new ByteArrayInputStream(t.getEncoded()));
                         if (crl.getRevokedCertificates() != null) {
                             for (X509CRLEntry e : crl.getRevokedCertificates()) {
-                                c.recorder().crlRevokedSerial(e.getSerialNumber());
+                                c.recorder().crlRevoked(CertKey.of(crl, e.getSerialNumber()));
                             }
                         }
                     } catch (java.security.GeneralSecurityException e) {
+                        c.pkiReason("pki_invalid_response");
                         throw new eu.europa.esig.dss.model.DSSException("unreadable CRL", e);
                     }
                 }

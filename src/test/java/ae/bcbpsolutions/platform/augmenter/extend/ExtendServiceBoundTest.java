@@ -18,6 +18,20 @@ import org.junit.jupiter.api.Test;
 
 /** An abandoned worker (EU DSS and PDFBox can ignore an interrupt) keeps its thread, so it keeps counting against the limit. */
 class ExtendServiceBoundTest {
+    @Test
+    void selfCheckGrowthCapFollowsTheCrlCap() {
+        byte[] in = "%PDF-1.7\n%%EOF\n".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
+        byte[] update = new byte[3 * 1024 * 1024];
+        java.util.Arrays.fill(update, (byte) ' ');
+        byte[] tail = "\nxref\n0 1\ntrailer\nstartxref\n9\n%%EOF\n".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
+        byte[] out = new byte[in.length + update.length + tail.length];
+        System.arraycopy(in, 0, out, 0, in.length);
+        System.arraycopy(update, 0, out, in.length, update.length);
+        System.arraycopy(tail, 0, out, in.length + update.length, tail.length);
+        assertThat(SelfCheck.verify(in, out)).contains("larger than the allowed growth");
+        assertThat(SelfCheck.verify(in, out, 11L * 1024 * 1024)).isNull();
+    }
+
     @TempDir
     Path dir;
 

@@ -88,7 +88,8 @@ public class AugmenterConfiguration {
     @Bean
     ExtendService extendService(final Settings s, final PAdESService service, final ExecutorService extendExecutor) {
         return new ExtendService(new ShapeChecker(PemFiles.certificates("AUGMENTER_TRUST_ROOTS_FILE", s.trustRootsFile()),
-                PemFiles.certificates("AUGMENTER_TRUST_INTERMEDIATES_FILE", s.trustIntermediatesFile())), new DssExtender(service), extendExecutor, s.requestDeadline());
+                PemFiles.certificates("AUGMENTER_TRUST_INTERMEDIATES_FILE", s.trustIntermediatesFile())), new DssExtender(service), extendExecutor, s.requestDeadline(),
+                s.maxCrlBytes() + 1024L * 1024L);
     }
 
     @Bean

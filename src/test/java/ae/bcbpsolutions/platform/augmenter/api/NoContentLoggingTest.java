@@ -90,7 +90,7 @@ class NoContentLoggingTest {
         stack.server.reset();
         send(mvc(stack.service(pdf -> Arrays.copyOf(pdf, pdf.length + 1)), 1 << 22, gate), bt); // self-check failure
         send(mvc(stack.service(pdf -> {
-            throw new IllegalStateException("failure mentioning " + new String(pdf, 0, 0));
+            throw new IllegalStateException("failure mentioning " + MARKER, new RuntimeException("cause mentioning " + MARKER));
         }), 1 << 22, gate), bt); // unexpected
         send(mvc(stack.service(), bt.length - 1, gate), bt); // too large
         send(mvc(stack.service(), 1 << 22, gate), (MARKER + " not a pdf").getBytes(StandardCharsets.ISO_8859_1)); // bad input

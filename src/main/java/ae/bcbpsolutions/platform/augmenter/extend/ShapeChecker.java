@@ -6,7 +6,7 @@ import eu.europa.esig.dss.pades.validation.PDFDocumentValidator;
 import eu.europa.esig.dss.spi.signature.AdvancedSignature;
 import eu.europa.esig.dss.spi.validation.CommonCertificateVerifier;
 import eu.europa.esig.dss.spi.x509.tsp.TimestampToken;
-import java.math.BigInteger;
+import ae.bcbpsolutions.platform.augmenter.dss.CertKey;
 import java.security.cert.CertPathBuilder;
 import java.security.cert.CertStore;
 import java.security.cert.CollectionCertStoreParameters;
@@ -80,17 +80,17 @@ public final class ShapeChecker {
         TimestampToken ts = tst.get(0);
         Set<String> signer = new HashSet<>();
         Set<String> tsa = new HashSet<>();
-        Map<BigInteger, String> bySerial = new HashMap<>();
+        Map<CertKey, String> byCert = new HashMap<>();
         Map<String, String> info = new HashMap<>();
         for (CertificateToken c : sigCerts) {
             signer.add(c.getDSSIdAsString());
-            bySerial.put(c.getSerialNumber(), "signer");
+            byCert.put(CertKey.of(c.getCertificate()), "signer");
             info.put(c.getDSSIdAsString(), describe(c));
         }
         for (CertificateToken c : ts.getCertificates()) {
             if (!signer.contains(c.getDSSIdAsString())) {
                 tsa.add(c.getDSSIdAsString());
-                bySerial.putIfAbsent(c.getSerialNumber(), "tsa");
+                byCert.putIfAbsent(CertKey.of(c.getCertificate()), "tsa");
                 info.put(c.getDSSIdAsString(), describe(c));
             }
         }
@@ -110,7 +110,7 @@ public final class ShapeChecker {
             pool.addAll(ts.getCertificates());
             requireTrustedChains(pool, ts.getGenerationTime());
         }
-        return new Shape(ts.getGenerationTime(), Set.copyOf(signer), Set.copyOf(tsa), Set.copyOf(leaves), Map.copyOf(bySerial), Map.copyOf(info));
+        return new Shape(ts.getGenerationTime(), Set.copyOf(signer), Set.copyOf(tsa), Set.copyOf(leaves), Map.copyOf(byCert), Map.copyOf(info));
     }
 
     /** Each end-entity certificate must build a path to a trust root, valid at {@code at}. Failure is the document's fault. */

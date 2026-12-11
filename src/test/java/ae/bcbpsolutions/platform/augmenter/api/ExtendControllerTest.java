@@ -143,7 +143,7 @@ class ExtendControllerTest {
     @Test
     void unexpectedExceptionIs500AndReleasesTheSlot() throws Exception {
         ExtendService boom = mock(ExtendService.class);
-        when(boom.extend(org.mockito.ArgumentMatchers.any())).thenThrow(new IllegalStateException("secret internals"));
+        when(boom.extend(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any())).thenThrow(new IllegalStateException("secret internals"));
         MockHttpServletResponse r = call(mvc(boom, 1 << 20), bt, "application/pdf");
         assertThat(r.getStatus()).isEqualTo(500);
         assertThat(r.getContentAsString()).contains("unavailable").doesNotContain("secret internals");
