@@ -15,9 +15,9 @@ licence is the CycloneDX SBOM built with every release (`META-INF/sbom/applicati
 - Source of the libraries: the project URL above, at release 6.5.1. This service has not changed them; if it ever does, the changes are
   published under LGPL-2.1.
 - Legal position: **approved by Legal** (reported 2026-12-11; AUG-OQ-1 closed, `platform-sealing` SL-OQ-21 resolved by the same answer).
-  Written reference: *to be filled in from Legal's answer (`docs/legal/aug-oq-1-eu-dss-licence-brief.md`, section 5). If that answer sets
-  obligations beyond this file (notices, source availability, replaceability, attribution), they are added here before the first
-  production deployment.*
+  Recorded on 2026-12-11 on Platform's confirmation that Legal approved the use described here and **set no further obligations**
+  (no extra notices, source offer, replaceability or attribution controls beyond this file). If Legal changes that, or the use changes
+  (a patched DSS, distribution outside the organisation), this section is revisited.
 
 ## Other components
 

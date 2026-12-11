@@ -96,7 +96,7 @@ The release workflow (`.github/workflows/release.yml`) automates validation and 
    docker build --pull -t platform-pades-augmenter:dev . && ./mvnw -B -ntp -Pe2e -Dcheckstyle.skip -Dspotbugs.skip test
    bash scripts/docs-check.sh && scripts/conformance-metrics.sh && IMAGE=platform-pades-augmenter:dev scripts/conformance-spans.sh
    ```
-   Before the **first** production deployment, the EU DSS licence answer from Legal (AUG-OQ-1) is approved (2026-12-11) and `THIRD-PARTY-NOTICES.md` holds the LGPL-2.1 text; the written reference of Legal's answer must be recorded in it.
+   Before the **first** production deployment, the EU DSS licence answer from Legal (AUG-OQ-1) is approved (2026-12-11, no further obligations set) and `THIRD-PARTY-NOTICES.md` holds the LGPL-2.1 text. Nothing is outstanding.
 
 4. **Create and push an annotated tag** on `main`; this triggers the release workflow:
    ```bash
