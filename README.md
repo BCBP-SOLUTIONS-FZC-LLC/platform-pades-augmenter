@@ -206,11 +206,9 @@ IMAGE=platform-pades-augmenter:dev scripts/conformance-spans.sh   # spans on the
 docker build -t platform-pades-augmenter:dev .
 ```
 
-Without a local JDK:
+Without a local JDK, `scripts/mvn.sh` runs the same Maven command in the `eclipse-temurin:21-jdk` container: `scripts/mvn.sh -B -ntp verify`.
 
-```sh
-docker run --rm -v "$PWD":/w -v "$HOME/.m2":/root/.m2 -w /w eclipse-temurin:21-jdk ./mvnw -B -ntp verify
-```
+`scripts/install-hooks.sh` installs the git hooks (`.githooks/`): pre-commit (content guard, workflow and shell checks, `docs-check`, and Checkstyle and SpotBugs when Java is staged) and pre-push (the tests and a Trivy scan of the dependency manifests). Skip once with `--no-verify`.
 
 The e2e tests need the Docker socket: add `-v /var/run/docker.sock:/var/run/docker.sock -e TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal -e DOCKER_HOST=unix:///var/run/docker.sock` and `-Pe2e`.
 

@@ -16,12 +16,13 @@ This is an internal Platform service that extends PAdES-B-T PDFs to PAdES-B-LT. 
 ```bash
 git clone https://github.com/BCBP-SOLUTIONS-FZC-LLC/platform-pades-augmenter
 cd platform-pades-augmenter
+scripts/install-hooks.sh       # install the git hooks (see below)
 ./mvnw verify                  # build, tests, JaCoCo gate, Checkstyle, SpotBugs, SBOM: the fast loop is -Dtest=...
 docker build -t platform-pades-augmenter:dev .
 ./mvnw -Pe2e test              # end to end on the built image
 ```
 
-Without a local JDK:
+Without a local JDK, `scripts/mvn.sh -B -ntp verify` runs the same command in the `eclipse-temurin:21-jdk` container. To run Docker by hand (the e2e tests need extra mounts):
 
 ```bash
 docker run --rm -v "$PWD":/w -v "$HOME/.m2":/root/.m2 -w /w eclipse-temurin:21-jdk ./mvnw -B -ntp verify
@@ -29,7 +30,12 @@ docker run --rm -v "$PWD":/w -v "$HOME/.m2":/root/.m2 -w /w eclipse-temurin:21-j
 
 The e2e tests need the Docker socket as well: add `-v /var/run/docker.sock:/var/run/docker.sock -e TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal -e DOCKER_HOST=unix:///var/run/docker.sock` and `-Pe2e`. Use `clean` after a dependency change.
 
-There are **no git hooks** in this repository yet, so nothing runs for you at commit or push. Run `./mvnw verify` before you commit and the checks in [Pull request checklist](#pull-request-checklist) before you open a pull request: CI runs the same gates.
+`scripts/install-hooks.sh` installs the git hooks from `.githooks/` into `.git/hooks` (run it once, and again after the hooks change):
+
+- **pre-commit** (fast): refuses staged documents, keystores, dumps, `target/`, `.run/` and private keys outside test code; checks workflow files (HTML-entity guard, `actionlint` if installed) and shell syntax; runs `scripts/docs-check.sh`; and, only when Java, `pom.xml` or the analysis config is staged, runs Checkstyle and SpotBugs (about two minutes through Docker, less with a local JDK).
+- **pre-push**: the unit, integration, contract, fuzz, data-handling and architecture tests, and `trivy fs` on the dependency manifests (CRITICAL and HIGH, fixed only; needs the `trivy` binary). The JaCoCo gate, the e2e suite, the licence check, OWASP and the image scan stay in CI.
+
+Both go through `scripts/mvn.sh`, which uses a local JDK 21 or, when there is none, the same command in the `eclipse-temurin:21-jdk` container (`MVN_DOCKER_M2` sets the Maven repository it mounts). Skip a hook once with `--no-verify`; `SKIP_PREPUSH=1 git push` skips the push checks and `SKIP_TRIVY=1 git push` only the Trivy scan. Never leave a hook skipped in a pull request: CI runs the same gates.
 
 ## Project layout
 
@@ -46,7 +52,8 @@ src/test/java/...  ← unit, integration, contract, dataprobe, e2e, architecture
 src/test/resources/← testdata/ (B-T fixtures, observed EU DSS output), observability/ (pinned registry, log fields)
 deploy/helm/       ← the chart (Deployment, Service, PDB, HPA, NetworkPolicy, ServiceMonitor, Istio)
 config/            ← checkstyle.xml, spotbugs-exclude.xml, dependency-check-suppressions.xml
-scripts/           ← conformance-metrics.sh, conformance-spans.sh, docs-check.sh, compose-up.sh, make-bt.sh
+scripts/           ← conformance-metrics.sh, conformance-spans.sh, docs-check.sh, mvn.sh, install-hooks.sh, compose-up.sh, make-bt.sh
+.githooks/         ← pre-commit and pre-push (installed by scripts/install-hooks.sh)
 loadtest/          ← the Phase 5 load harness
 docs/              ← lld/ (design), delta/ (where code departs), architecture/mermaid/, observability/, loadtest/, legal/, spikes/, manual/
 ```

@@ -31,6 +31,7 @@ What changes, and the LLD section it implements (§ number).
 
 ### Code Quality
 - [ ] Checkstyle and SpotBugs pass with no new suppression
+- [ ] The git hooks were not skipped (`scripts/install-hooks.sh`); CI runs the same gates
 - [ ] No debug logs / commented-out code
 - [ ] No secrets hardcoded
 - [ ] Configuration fails fast: an invalid or missing value stops startup

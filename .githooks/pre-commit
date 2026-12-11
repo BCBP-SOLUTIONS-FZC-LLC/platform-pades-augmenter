@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Local commit gates, as CI's quality job (validate-quality.yml): the HTML-escape guard for workflow files, diagram
+# sync (docs-check) and Checkstyle + SpotBugs, plus a guard that keeps documents, keys and build output out of the
+# repository (tender documents are customer content; fixtures are synthetic). Tests run in the pre-push hook and in CI.
+# Checkstyle and SpotBugs run only when Java, the POM or their config is staged, through scripts/mvn.sh (a local JDK 21,
+# or Docker when there is none).
+# Install with `scripts/install-hooks.sh`; bypass once with `git commit --no-verify`.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+staged="$(git diff --cached --name-only --diff-filter=ACMR)"
+[ -n "$staged" ] || exit 0
+
+echo "[pre-commit] checking that no document, key or build output is staged..."
+bad=0
+while IFS= read -r f; do
+  case "$f" in
+    target/*|.run/*) echo "  refused: $f is build or local-stack output" >&2; bad=1 ;;
+    src/test/resources/testdata/*) ;;                                   # synthetic fixtures
+    *.pdf|*.p12|*.pfx|*.jks|*.key|*.heapdump|*.hprof|*.core)
+      echo "  refused: $f (documents, keystores and dumps are not committed; fixtures live in src/test/resources/testdata)" >&2; bad=1 ;;
+  esac
+done <<< "$staged"
+# A private key in added lines, outside test code (the test PKI generates its keys at run time).
+if git diff --cached -U0 -- . ':(exclude)src/test' ':(exclude)docs' | grep -E '^\+.*-----BEGIN ([A-Z ]+ )?PRIVATE KEY-----' >/dev/null; then
+  echo "  refused: a private key is in the staged changes" >&2; bad=1
+fi
+[ "$bad" = "0" ] || { echo "[pre-commit] nothing was committed" >&2; exit 1; }
+
+if echo "$staged" | grep -Eq '^\.github/(workflows|scripts)/'; then
+  echo "[pre-commit] checking workflow files..."
+  if grep -REn '&(gt|lt|amp);' .github/workflows/ .github/scripts/; then
+    echo "[pre-commit] workflow or script files contain HTML entities: use literal operators" >&2; exit 1
+  fi
+  if command -v actionlint >/dev/null; then actionlint; else echo "  (actionlint not installed: skipped)"; fi
+fi
+
+shell_files="$(echo "$staged" | grep -E '\.sh$|^\.githooks/' || true)"
+if [ -n "$shell_files" ]; then
+  echo "[pre-commit] checking shell syntax..."
+  while IFS= read -r f; do bash -n "$f"; done <<< "$shell_files"
+fi
+
+echo "[pre-commit] checking diagrams..."
+bash scripts/docs-check.sh
+
+if echo "$staged" | grep -Eq '\.java$|^pom\.xml$|^config/(checkstyle|spotbugs)'; then
+  echo "[pre-commit] running Checkstyle and SpotBugs..."
+  scripts/mvn.sh -B -ntp -q -DskipTests -Djacoco.skip=true verify
+else
+  echo "[pre-commit] no Java, POM or analysis config staged: skipping Checkstyle and SpotBugs"
+fi
