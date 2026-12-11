@@ -23,6 +23,8 @@ spec:
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
         seccompProfile: { type: RuntimeDefault }
       topologySpreadConstraints:
         - maxSkew: 1
@@ -44,6 +46,7 @@ spec:
             - name: OTEL_RESOURCE_ATTRIBUTES
               value: "service.namespace=$(OBSERVABILITY_DOMAIN),deployment.environment.name=$(APP_ENV),service.version={{ .Chart.AppVersion }}"
             - { name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://{{ include "aug.require" (dict "name" "otel.collectorHost" "value" .Values.otel.collectorHost) }}:{{ .Values.otel.collectorPort }}" }
+            - { name: OTEL_EXPORTER_OTLP_PROTOCOL, value: grpc }   # collectorPort 4317 is the gRPC port; the agent defaults to http/protobuf (4318)
             - { name: AUGMENTER_TRUST_ROOTS_FILE, value: /etc/augmenter/roots/roots.pem }
             - { name: AUGMENTER_TRUST_INTERMEDIATES_FILE, value: /etc/augmenter/intermediates/intermediates.pem }
             - { name: AUGMENTER_PKI_CA_FILE, value: /etc/augmenter/pki-ca/ca.pem }

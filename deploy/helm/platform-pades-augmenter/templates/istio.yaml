@@ -57,7 +57,8 @@ spec:
   egress:
     - hosts:
         - "./{{ required "openbao.host is required" .Values.openbao.host }}"
-        - "./{{ required "otel.collectorHost is required" .Values.otel.collectorHost }}"
+        # The collector is in its own namespace: "./" would mean this pod's namespace.
+        - "{{ required "otel.collectorNamespaceLabel.value is required" .Values.otel.collectorNamespaceLabel.value }}/{{ required "otel.collectorHost is required" .Values.otel.collectorHost }}"
 ---
 # OpenBao is outside the mesh: its TLS passes through the sidecar untouched (platform-sealing SL-D-8).
 apiVersion: networking.istio.io/v1

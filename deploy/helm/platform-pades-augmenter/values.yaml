@@ -51,6 +51,7 @@ otel:
 
 istio:
   enabled: true
+  namespace: istio-system   # where istiod runs (egress rule for the sidecar)
   terminationDrainDuration: 30s
 
 serviceAccount:

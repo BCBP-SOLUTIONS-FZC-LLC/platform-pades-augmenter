@@ -17,6 +17,13 @@ spec:
             matchLabels: { {{ .Values.monitoring.namespaceLabel.key | quote }}: {{ .Values.monitoring.namespaceLabel.value | quote }} }
       ports: [{ port: 9090, protocol: TCP }]
   egress:
+{{- if .Values.istio.enabled }}
+    # The sidecar's control plane (xDS and certificates). Without it the pod cannot start behind holdApplicationUntilProxyStarts.
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: {{ .Values.istio.namespace | quote }} }
+      ports: [{ port: 15012, protocol: TCP }, { port: 15014, protocol: TCP }]
+{{- end }}
     - to:
         - namespaceSelector: {}
           podSelector: { matchLabels: { k8s-app: kube-dns } }
