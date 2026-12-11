@@ -34,7 +34,7 @@ Branch `chore/release-vX.Y.Z` from `main`. In `CHANGELOG.md`:
 - Keep `### Not yet` under the new `[Unreleased]` if those items still stand.
 - Update the link references at the bottom: add `[X.Y.Z]: https://github.com/BCBP-SOLUTIONS-FZC-LLC/platform-pades-augmenter/releases/tag/vX.Y.Z` and point `[Unreleased]` at `compare/vX.Y.Z...HEAD`.
 
-Settle the version where it is recorded and say which you changed: `deploy/helm/platform-pades-augmenter/Chart.yaml` (`appVersion`, and `version` if the chart changed) and `<version>` in `pom.xml` (it says `0.1.0-SNAPSHOT` today while the chart says `1.0.0`: ask the user which they want). Also: fold the entries of `docs/delta/lld-delta-report.md` into the LLD **only if the LLD owner agrees** (the LLD is untracked and theirs; otherwise tell the user what is left); update `VERSIONING.md` (supported releases, compatibility matrix) and the *Current Status* section of `.claude/CLAUDE.md`; update the README status line.
+Settle the version where it is recorded and say which you changed: `deploy/helm/platform-pades-augmenter/Chart.yaml` (`appVersion`, and `version` if the chart changed) and `<version>` in `pom.xml` (`X.Y.Z` or `X.Y.Z-SNAPSHOT`). Check with `RELEASE_TAG=vX.Y.Z bash .github/scripts/verify-versions.sh`, which the release workflow also runs. Also: fold the entries of `docs/delta/lld-delta-report.md` into the LLD **only if the LLD owner agrees** (the LLD is untracked and theirs; otherwise tell the user what is left); update `VERSIONING.md` (supported releases, compatibility matrix) and the *Current Status* section of `.claude/CLAUDE.md`; update the README status line.
 
 Check locally:
 

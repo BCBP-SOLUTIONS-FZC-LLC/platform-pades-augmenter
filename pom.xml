@@ -12,7 +12,7 @@
 
   <groupId>ae.bcbpsolutions.platform</groupId>
   <artifactId>platform-pades-augmenter</artifactId>
-  <version>0.1.0-SNAPSHOT</version>
+  <version>1.0.0-SNAPSHOT</version>
   <name>platform-pades-augmenter</name>
   <description>Stateless service that extends PAdES-B-T PDFs to PAdES-B-LT with EU DSS (LLD rev 0.6)</description>
 

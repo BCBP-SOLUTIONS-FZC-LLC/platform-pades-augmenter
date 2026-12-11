@@ -118,7 +118,7 @@ Read once by `SettingsLoader`: `OBSERVABILITY_DOMAIN`, `APP_ENV` or `ENVIRONMENT
 
 - `v1.0.0` is in development and **not tagged**; the user has not asked to tag it. Phases 0 to 5 and the Definition of Done work are done. Checkstyle, SpotBugs and the coverage gate are green; Trivy finds nothing on the image.
 - Not yet: a first CI run on GitHub (the OWASP scan needs `NVD_API_KEY`, the conformance job `GO_PRIVATE_TOKEN`); the EU DSS licence answer from Legal (AUG-OQ-1, before the first production deployment, `THIRD-PARTY-NOTICES.md` is a stub); production sizing (DEV load run, Tender's peak rate and size distribution, the CPU-limit decision); an image push (the registry is Platform's); ratification of the `platform_pades_augment_*` metrics and the `domain` vocabulary value (fixtures use `documents`); LLD rev 0.8 only partly applied.
-- Version mismatch to settle at release time: `pom.xml` says `0.1.0-SNAPSHOT`, the chart's `appVersion` is `1.0.0`.
+- Versions: `pom.xml` is `1.0.0-SNAPSHOT` and the chart's `appVersion` is `1.0.0`; `release.yml` runs `.github/scripts/verify-versions.sh` (chart `appVersion` equals the tag's base version, pom is that version or its `-SNAPSHOT`).
 
 ## Key Design Decisions
 

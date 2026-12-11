@@ -62,6 +62,9 @@ jobs:
       - name: Verify release tag (dispatch ref, checkout, on main)
         run: bash .github/scripts/verify-release-tag.sh
 
+      - name: Verify the chart and pom versions match the tag
+        run: bash .github/scripts/verify-versions.sh
+
       - name: Verify CHANGELOG entry exists
         run: bash .github/scripts/verify-changelog-entry.sh
 

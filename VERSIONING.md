@@ -86,7 +86,7 @@ The release workflow (`.github/workflows/release.yml`) automates validation and 
 
 1. **Merge** all changes for the release to `main`.
 
-2. **Set the version** where it is recorded: `Chart.yaml` `appVersion` (and `version` if the chart changed) and, if you keep it in step, `<version>` in `pom.xml`. Then update `CHANGELOG.md`: move `[Unreleased]` entries into a new `## [X.Y.Z] - YYYY-MM-DD` section, and fold the entries of `docs/delta/lld-delta-report.md` into the LLD where the LLD owner agrees (or tell them what is left). The release workflow reads this section for the GitHub Release body and fails with a clear error if it is missing.
+2. **Set the version** where it is recorded: `Chart.yaml` `appVersion` (and `version` if the chart changed) and `<version>` in `pom.xml` (the base version, or its `-SNAPSHOT`: `release.yml` runs `.github/scripts/verify-versions.sh` and refuses a tag whose base version differs from the chart's `appVersion` or the pom's). Then update `CHANGELOG.md`: move `[Unreleased]` entries into a new `## [X.Y.Z] - YYYY-MM-DD` section, and fold the entries of `docs/delta/lld-delta-report.md` into the LLD where the LLD owner agrees (or tell them what is left). The release workflow reads this section for the GitHub Release body and fails with a clear error if it is missing.
 
 3. **Run the gates locally** to confirm everything is green before tagging:
    ```bash
