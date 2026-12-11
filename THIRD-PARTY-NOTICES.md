@@ -1,7 +1,7 @@
 # Third-party notices
 
 This file travels with the image (`/licenses/THIRD-PARTY-NOTICES.md`). The complete, generated inventory of every component and its
-licence is the CycloneDX SBOM published with each image (`platform-pades-augmenter.cdx.json`).
+licence is the CycloneDX SBOM built with every release (`META-INF/sbom/application.cdx.json` inside the application JAR, and a CI artifact).
 
 ## EU DSS (Digital Signature Services) 6.5.1
 
