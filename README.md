@@ -53,3 +53,13 @@ docker build -t platform-pades-augmenter:dev .
 ```
 
 It is outside the default build (`@Tag("e2e")`); CI runs it in the `e2e` job.
+
+## Local stack (docker-compose.yaml)
+
+`scripts/compose-up.sh` starts the image built from this repository next to a test PKI (`pkisrv`, built from the sibling
+`platform-sealing` repository, which must be checked out next to this one and needs Go on the host). The augmenter runs like a
+pod (read-only root, `/tmp` in memory, no capabilities, 3 GiB). Host ports: API 38080, management 39090, PKI 38081
+(`API_PORT`, `MGMT_PORT`, `PKI_PORT` override them). Stop with `docker compose down -v`.
+
+This is not the full `platform-sealing` end-to-end stack (that has OpenBao and a timestamp authority, and lives in
+`platform-sealing/docker-compose.yaml`), and the e2e tests here (`./mvnw -Pe2e test`) do not use it.
