@@ -9,7 +9,9 @@ All notable changes to this project are recorded here. Format: Keep a Changelog;
 - Observability: Standard bucket presets, `platform_http_*` replaces `http.server.requests`, `platform_build_info`, scrape without
   `*_max`, JSON logs with the Standard's field names and identity, OpenTelemetry agent in the image, conformance checks in CI.
 - Deployment: Helm chart with Istio, NetworkPolicy, HPA, PDB and ServiceMonitor.
-- Dependencies: Tomcat 10.1.63 and Jackson 2.21.9 override Spring Boot 3.5.16's BOM (image scan); DSS's unused Apache HttpClient 5 and
+- Platform: Spring Boot 4.2.0 (Spring Framework 7.1.0, Tomcat 11, Jackson 3 BOM) replaces 3.5.16, which closes the spring-webmvc
+  CVEs; base image distroless Java 21 on Debian 13 (image scan clean). JUnit is pinned to Boot's version ahead of dss-bom.
+- Dependencies: DSS's unused Apache HttpClient 5 and
   PDFBox's commons-logging are excluded.
 
 
