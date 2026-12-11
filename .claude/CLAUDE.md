@@ -148,7 +148,7 @@ The open items, each with an owner and a recommendation, are in [`docs/handover/
 | `validate-image.yml` | reusable | build `--pull`, Trivy (HIGH and CRITICAL), SBOM, span conformance |
 | `changelog-check.yml` | PR touching `src/main`, `pom.xml`, `Dockerfile`, `deploy/` | `CHANGELOG.md` must change |
 | `release.yml` | `v*` tags or manual | verify tag and CHANGELOG → gates at the tag → GitHub Release with SBOMs, and the image through `publish-image.yml`. **It does not create the tag** |
-| `publish-image.yml` | reusable (from `release.yml`) or manual | build from the tag, push `vX.Y.Z` and `X.Y.Z` to GHCR (ECR later), never overwrite a tag, no `latest`. Run by hand to publish the image of an earlier tag |
+| `publish-image.yml` | reusable (from `release.yml`) or manual | build from the tag, push `vX.Y.Z` and `X.Y.Z` to GHCR (ECR later), never overwrite a version tag; `latest` follows only the highest stable release (not `-rc`). Run by hand for an earlier tag, or with `latest_only` to move `latest` without a build |
 
 Actions are pinned to commit SHAs. CI ran green on GitHub for PR #1 (first run fixed: SBOM path, `metricslint` checkout, OSS Index analyzer off, span-conformance certificate permissions).
 
