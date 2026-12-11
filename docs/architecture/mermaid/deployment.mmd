@@ -1,0 +1,24 @@
+graph LR
+    subgraph adopter["Adopter namespace"]
+        sealing["platform-sealing<br/>(in the adopter service)"]
+        sc1["Istio sidecar"]
+    end
+    subgraph aug["Augmenter namespace  -  Deployment, at least 2 pods"]
+        sc2["Istio sidecar<br/>STRICT mTLS · AuthorizationPolicy"]
+        pod["platform-pades-augmenter<br/>distroless, non-root, read-only root<br/>API 8080 · management 9090"]
+        cm[("ConfigMaps (read-only)<br/>trust roots · intermediates · PKI CA")]
+    end
+    subgraph pki["OpenBao  -  outside the mesh"]
+        ocsp["PKI OCSP and Root CRL<br/>(unauthenticated, TLS by OpenBao)"]
+    end
+    subgraph mon["Monitoring namespace"]
+        prom["Prometheus<br/>(scrapes 9090 /metrics)"]
+        otel["OpenTelemetry collector"]
+    end
+    sealing --> sc1
+    sc1 -- "mTLS  POST /v1/extend" --> sc2
+    sc2 -- "plain HTTP" --> pod
+    cm -.-> pod
+    pod -- "HTTPS, allowlisted prefixes only" --> ocsp
+    prom -- "GET /metrics" --> pod
+    pod -- "spans" --> otel

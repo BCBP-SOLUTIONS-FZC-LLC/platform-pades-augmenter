@@ -61,6 +61,7 @@ What changes, and the LLD section it implements (§ number).
 ### Documentation
 - [ ] `CHANGELOG.md` updated under Unreleased (CI requires it for `src/main`, `pom.xml`, the Dockerfile and `deploy/`)
 - [ ] `docs/delta/lld-delta-report.md` has a new entry if the code departs from the LLD
+- [ ] `ARCHITECTURE.md` and `docs/architecture/mermaid/` updated (if layering, flows or invariants changed); `scripts/docs-check.sh` passes
 - [ ] README updated (if endpoints, env vars or defaults changed)
 - [ ] Helm chart values and `ci-values.yaml` updated (if a setting changed)
 

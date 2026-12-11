@@ -1,13 +1,14 @@
 # platform-pades-augmenter
 
-Stateless Java 21 / Spring Boot 3 service that extends a PAdES-B-T PDF (already signed and
+Stateless Java 21 / Spring Boot 4 service that extends a PAdES-B-T PDF (already signed and
 timestamped by `platform-sealing`) to **PAdES-B-LT** with EU DSS 6.5.1, then checks its own output.
 
-- Design: [`docs/lld/platform-pades-augmenter-lld.md`](docs/lld/platform-pades-augmenter-lld.md) (rev 0.6, signed off)
+- Architecture: [`ARCHITECTURE.md`](ARCHITECTURE.md) (layers, flows, invariants, failure domains, testing)
+- Design: [`docs/lld/platform-pades-augmenter-lld.md`](docs/lld/platform-pades-augmenter-lld.md); where the code differs: [`docs/delta/lld-delta-report.md`](docs/delta/lld-delta-report.md)
 - Build plan: [`docs/lld/platform-pades-augmenter-implementation-prompt.md`](docs/lld/platform-pades-augmenter-implementation-prompt.md)
 - API: `POST /v1/extend` (`application/pdf` in and out); health and metrics on the management port.
 
-**Status:** Phase 0 (skeleton). No endpoint yet.
+**Status:** Phases 0 to 5 are implemented and tested; production sizing, the EU DSS licence answer (AUG-OQ-1) and the first CI run on GitHub are open (see `ARCHITECTURE.md`, status table).
 
 ## Build
 

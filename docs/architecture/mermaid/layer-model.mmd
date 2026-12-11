@@ -1,0 +1,41 @@
+graph TD
+    subgraph edge["Edge  -  api/  and  limits/"]
+        controller["api<br/>ExtendController · ErrorBody · ManagementEndpoints · ScrapeEndpoint"]
+        limits["limits<br/>ConcurrencyGate · BodyReader (hard byte cap) · ReadinessGate"]
+    end
+
+    subgraph flow["Extension flow  -  extend/"]
+        service["extend<br/>ExtendService (deadline, one worker per request) · ShapeChecker · SelfCheck · ExtendException"]
+    end
+
+    subgraph dss["EU DSS wiring  -  dss/"]
+        extender["dss<br/>DssExtender · DssServiceFactory · RecordingSources<br/>EvidenceRecorder (decides revoked and stale) · CapturingAlert · RequestContext"]
+        eudss[["EU DSS 6.5.1 (unmodified JARs)<br/>PAdESService · CommonCertificateVerifier"]]
+    end
+
+    subgraph pki["Evidence I/O  -  pki/  (the only code that opens a connection)"]
+        loader["pki<br/>AllowlistDataLoader (URL prefixes, TLS pinned to AUGMENTER_PKI_CA_FILE)<br/>CrlCache (bounded, until nextUpdate) · PkiHttp · PkiReason"]
+    end
+
+    subgraph obs["Signals  -  observability/"]
+        signals["observability<br/>AugmentMetrics · PkiMetrics · Spans · Buckets<br/>HttpMetricsFilter · IdentityLogFields"]
+    end
+
+    subgraph cfg["Composition root  -  config/"]
+        settings["config<br/>Settings · SettingsLoader (fail fast) · PemFiles · AugmenterConfiguration"]
+    end
+
+    controller --> limits
+    controller --> service
+    controller --> signals
+    service --> extender
+    service --> signals
+    extender --> eudss
+    eudss --> loader
+    loader --> signals
+    signals --> limits
+    settings --> controller
+    settings --> service
+    settings --> extender
+    settings --> loader
+    settings --> limits

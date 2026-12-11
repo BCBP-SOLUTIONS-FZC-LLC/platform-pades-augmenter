@@ -1,6 +1,6 @@
 # Reusable workflow — quality gate.
-# workflow hygiene · Checkstyle + SpotBugs (blocking) · licence allowlist (LLD
-# 17.1, AUG-OQ-1) · Helm lint and schema validation of the rendered manifests.
+# workflow hygiene · Checkstyle + SpotBugs (blocking) · docs-check · licence
+# allowlist (LLD 17.1, AUG-OQ-1) · Helm lint and schema validation of the rendered manifests.
 # Called by ci.yml and release.yml. Must pass before a release; does NOT gate
 # the tests (those are validate-test.yml).
 name: Validate / Quality
@@ -56,6 +56,10 @@ jobs:
             echo "::error title=Static analysis::Checkstyle or SpotBugs failed — run './mvnw verify' locally."
             exit 1
           fi
+
+      # Every docs/architecture/mermaid/*.mmd is embedded byte for byte in ARCHITECTURE.md.
+      - name: Docs check (diagrams embedded in ARCHITECTURE.md)
+        run: bash scripts/docs-check.sh
 
       - name: Licence allowlist
         run: ./mvnw -B -ntp -Plicense-check -DskipTests verify
