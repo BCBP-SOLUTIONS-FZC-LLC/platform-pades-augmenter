@@ -19,6 +19,8 @@ class SettingsLoaderTest {
     Path dir;
     TestPki pki;
     Map<String, String> env;
+    /** Large enough that the memory check does not interfere with the other cases. */
+    static final long HEAP = 64L << 30;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -27,12 +29,15 @@ class SettingsLoaderTest {
     }
 
     private void bad(final String contains) {
-        assertThatThrownBy(() -> SettingsLoader.load(env::get)).isInstanceOf(ConfigException.class).hasMessageContaining(contains);
+        assertThatThrownBy(() -> SettingsLoader.load(env::get, HEAP)).isInstanceOf(ConfigException.class).hasMessageContaining(contains);
     }
 
     @Test
     void defaultsMatchTheLld() {
-        Settings s = SettingsLoader.load(env::get);
+        env.remove("AUGMENTER_MAX_PDF_BYTES");
+        env.remove("AUGMENTER_MAX_CONCURRENT");
+        env.remove("AUGMENTER_CRL_CACHE_ENTRIES");
+        Settings s = SettingsLoader.load(env::get, HEAP);
         assertThat(s.port()).isEqualTo(8080);
         assertThat(s.managementPort()).isEqualTo(9090);
         assertThat(s.maxPdfBytes()).isEqualTo(67_108_864L);
@@ -52,7 +57,7 @@ class SettingsLoaderTest {
         env.put("ENVIRONMENT", "UAT");
         env.remove("OTEL_SERVICE_NAME");
         env.put("APP_NAME", "svc");
-        Settings s = SettingsLoader.load(env::get);
+        Settings s = SettingsLoader.load(env::get, HEAP);
         assertThat(s.environment()).isEqualTo("uat");
         assertThat(s.service()).isEqualTo("svc");
         env.remove("APP_NAME");
@@ -88,7 +93,7 @@ class SettingsLoaderTest {
         env.put("AUGMENTER_REQUEST_DEADLINE", "3s");
         bad("AUGMENTER_REQUEST_DEADLINE");
         env.put("AUGMENTER_REQUEST_DEADLINE", "2900ms");
-        assertThat(SettingsLoader.load(env::get).requestDeadline()).isEqualTo(Duration.ofMillis(2900));
+        assertThat(SettingsLoader.load(env::get, HEAP).requestDeadline()).isEqualTo(Duration.ofMillis(2900));
     }
 
     @Test
@@ -111,10 +116,10 @@ class SettingsLoaderTest {
         env.put("AUGMENTER_MAX_PDF_BYTES", "1073741825");
         bad("AUGMENTER_MAX_PDF_BYTES must not exceed");
         env.put("AUGMENTER_MAX_PDF_BYTES", "1073741824");
-        assertThat(SettingsLoader.load(env::get).maxPdfBytes()).isEqualTo(1073741824L);
+        assertThat(SettingsLoader.load(env::get, HEAP).maxPdfBytes()).isEqualTo(1073741824L);
         env.put("AUGMENTER_MAX_PDF_BYTES", "20971520");
         env.put("AUGMENTER_PKI_URL_PREFIXES", "ftp://secret-host/x");
-        assertThatThrownBy(() -> SettingsLoader.load(env::get)).hasMessageNotContaining("secret-host");
+        assertThatThrownBy(() -> SettingsLoader.load(env::get, HEAP)).hasMessageNotContaining("secret-host");
     }
 
     @Test
@@ -124,6 +129,19 @@ class SettingsLoaderTest {
             bad("AUGMENTER_PKI_URL_PREFIXES");
         }
         env.put("AUGMENTER_PKI_URL_PREFIXES", "https://a/v1/x/, http://b:8200/y/");
-        assertThat(SettingsLoader.load(env::get).pkiUrlPrefixes()).containsExactly("https://a/v1/x/", "http://b:8200/y/");
+        assertThat(SettingsLoader.load(env::get, HEAP).pkiUrlPrefixes()).containsExactly("https://a/v1/x/", "http://b:8200/y/");
+    }
+
+    @Test
+    void theWorstCaseMustFitTheHeap() {
+        env.put("AUGMENTER_MAX_PDF_BYTES", "20971520");   // 20 MiB x 5 x 8 = 800 MiB, plus 32 x 10 MiB of CRLs = 1120 MiB
+        env.put("AUGMENTER_MAX_CONCURRENT", "8");
+        env.remove("AUGMENTER_CRL_CACHE_ENTRIES");
+        assertThat(SettingsLoader.load(env::get, 1120L << 20)).isNotNull();
+        assertThatThrownBy(() -> SettingsLoader.load(env::get, (1120L << 20) - 1)).isInstanceOf(ConfigException.class)
+                .hasMessageContaining("AUGMENTER_MAX_PDF_BYTES").hasMessageContaining("1120 MiB").hasMessageContaining("raise -Xmx");
+        // The service defaults (64 MiB, 8 slots) do not fit the 2 GiB heap of the image: an operator must choose.
+        env.remove("AUGMENTER_MAX_PDF_BYTES");
+        assertThatThrownBy(() -> SettingsLoader.load(env::get, 2048L << 20)).isInstanceOf(ConfigException.class);
     }
 }

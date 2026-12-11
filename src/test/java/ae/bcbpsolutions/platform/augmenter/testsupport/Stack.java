@@ -88,7 +88,10 @@ public final class Stack implements AutoCloseable {
     }
 
     public ExtendService service(final Extender e, final java.time.Duration deadline) {
-        return new ExtendService(new ShapeChecker(), e, executor, deadline);
+        return new ExtendService(new ShapeChecker(
+                ae.bcbpsolutions.platform.augmenter.config.PemFiles.certificates("AUGMENTER_TRUST_ROOTS_FILE", settings.trustRootsFile()),
+                ae.bcbpsolutions.platform.augmenter.config.PemFiles.certificates("AUGMENTER_TRUST_INTERMEDIATES_FILE",
+                        settings.trustIntermediatesFile())), e, executor, deadline);
     }
 
     public Extender dss() {

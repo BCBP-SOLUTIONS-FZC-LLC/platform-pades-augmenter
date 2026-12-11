@@ -271,7 +271,7 @@ Read once at startup by `SettingsLoader`. A missing or unparseable value stops t
 | `AUGMENTER_PKI_URL_PREFIXES` | **required** | Comma-separated allowed OCSP and CRL URL prefixes (absolute `http` or `https`) |
 | `AUGMENTER_PKI_CA_FILE` | **required** | OpenBao's server CA (PEM), the same file `platform-sealing` reads as `OPENBAO_CA_FILE`; the only trust for PKI TLS |
 | `AUGMENTER_PKI_TIMEOUT` | `800ms` | Read timeout per PKI call (connect 500 ms; one retry on a connection error or 5xx) |
-| `AUGMENTER_MAX_PDF_BYTES` | `67108864` (64 MiB) | Request limit; the chart sets 20 MiB. Keep `SEALING_MAX_PDF_BYTES` equal |
+| `AUGMENTER_MAX_PDF_BYTES` | `67108864` (64 MiB) | Request limit, at most 1 GiB; the chart sets 20 MiB. Keep `SEALING_MAX_PDF_BYTES` equal. Startup fails unless `max PDF x 5 x AUGMENTER_MAX_CONCURRENT + AUGMENTER_MAX_CRL_BYTES x AUGMENTER_CRL_CACHE_ENTRIES` fits the heap: **at the defaults it does not fit the image's 2 GiB, so set this** |
 | `AUGMENTER_MAX_CRL_BYTES` | `10485760` | CRL response limit |
 | `AUGMENTER_CRL_CACHE_ENTRIES` | `32` | CRL cache bound |
 | `AUGMENTER_MAX_CONCURRENT` | `8` | Slots per pod; the load-test proposal is `4` (see [Observability and sizing](#observability)) |

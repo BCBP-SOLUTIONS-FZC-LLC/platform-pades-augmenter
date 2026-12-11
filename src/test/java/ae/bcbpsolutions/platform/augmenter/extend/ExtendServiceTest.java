@@ -205,4 +205,19 @@ class ExtendServiceTest {
         assertThat(done.await(2, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
         assertThat(interrupted).isTrue();
     }
+
+    @Test
+    void aChainThatDoesNotReachThePlatformRootIsBadInputNotAnOutage() throws Exception {
+        java.security.cert.X509Certificate foreignRoot = new ae.bcbpsolutions.platform.augmenter.testsupport.TestPki("http://unused").root.cert();
+        ExtendService foreign = new ExtendService(new ShapeChecker(java.util.List.of(foreignRoot), java.util.List.of()),
+                pdf -> {
+                    throw new AssertionError("DSS must not be reached");
+                }, stack.executor, java.time.Duration.ofSeconds(30));
+        assertThatThrownBy(() -> foreign.extend(bt)).isInstanceOf(ExtendException.class).satisfies(e -> {
+            ExtendException x = (ExtendException) e;
+            assertThat(x.code()).isEqualTo(ExtendException.Code.BAD_INPUT);
+            assertThat(x.status()).isEqualTo(400);
+            assertThat(x.getMessage()).contains("Platform Root");
+        });
+    }
 }

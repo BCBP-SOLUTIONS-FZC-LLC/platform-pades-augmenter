@@ -22,6 +22,10 @@ public final class Env {
         m.put("AUGMENTER_TRUST_INTERMEDIATES_FILE", inters.toString());
         m.put("AUGMENTER_PKI_CA_FILE", ca.toString());
         m.put("AUGMENTER_PKI_URL_PREFIXES", pkiPrefix);
+        // Small, so the memory check passes on any test JVM (the service defaults need a 3 GiB heap).
+        m.put("AUGMENTER_MAX_PDF_BYTES", "8388608");
+        m.put("AUGMENTER_MAX_CONCURRENT", "4");
+        m.put("AUGMENTER_CRL_CACHE_ENTRIES", "4");
         return m;
     }
 }

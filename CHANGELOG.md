@@ -44,6 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Chain check and memory check:** a signer or timestamp certificate that does not chain to the Platform Root is now `bad_input` (400, reason `bad_pdf`), not a retried `evidence_unavailable` (D22). Startup fails, naming the settings, when the worst case (`AUGMENTER_MAX_PDF_BYTES` x 5 x `AUGMENTER_MAX_CONCURRENT`, plus the CRL cache) does not fit the heap (D23). **The built-in defaults (64 MiB, 8 slots) no longer start on the image's 2 GiB heap: set `AUGMENTER_MAX_PDF_BYTES` (the chart and compose do).**
+
 - **Review findings:** the extension pool is bounded to `AUGMENTER_MAX_CONCURRENT` with no queue, so an abandoned worker can no longer pile up behind the gate (D19); the body read has a total time limit and Tomcat a 5 s connection timeout, and an honest `Content-Length` gets one exact buffer; a leaf certificate must be evidenced by OCSP, never only by a CRL (D20); `AUGMENTER_MAX_PDF_BYTES` is capped at 1 GiB and a bad `AUGMENTER_PKI_URL_PREFIXES` error no longer echoes the value; the content type is parsed, not prefix-matched; a client abort is a 400, not a 500; `StackOverflowError` in parsing is `bad_pdf`. Chart: the Sidecar egress host for the collector names its namespace, the NetworkPolicy allows the sidecar to reach istiod, OTLP uses gRPC on 4317, `runAsUser` is set. Image: `-XX:+DisableAttachMechanism`, `-XX:-UsePerfData`, no `hs_err` file, and the agent's capture and logback appender settings pinned off. Compose: `no-new-privileges` and a pids limit.
 
 - **The Dockerfile now disables core dumps** (`-XX:-CreateCoredumpOnCrash`); it was missing, and a core dump would contain tender documents. `NoDumpsTest` fails without it.

@@ -14,14 +14,25 @@ import org.springframework.boot.convert.DurationStyle;
  * readiness. No network connection is made here.
  */
 public final class SettingsLoader {
-    private final Function<String, String> env;
+    /** Heap a request needs, as a multiple of its PDF: the input, the parsed document and the output, with their copies. */
+    static final int HEAP_PER_PDF_FACTOR = 5;
 
-    private SettingsLoader(final Function<String, String> env) {
+    private final Function<String, String> env;
+    private final long heapBytes;
+
+    private SettingsLoader(final Function<String, String> env, final long heapBytes) {
         this.env = env;
+        this.heapBytes = heapBytes;
     }
 
+    /** Loads the settings and checks them against this JVM's maximum heap. */
     public static Settings load(final Function<String, String> env) {
-        return new SettingsLoader(env).build();
+        return load(env, Runtime.getRuntime().maxMemory());
+    }
+
+    /** @param heapBytes the maximum heap the settings must fit in (the JVM's, in production) */
+    public static Settings load(final Function<String, String> env, final long heapBytes) {
+        return new SettingsLoader(env, heapBytes).build();
     }
 
     private String raw(final String name) {
@@ -115,7 +126,7 @@ public final class SettingsLoader {
         if (deadline.compareTo(Settings.CALLER_BUDGET) >= 0 || deadline.isNegative() || deadline.isZero()) {
             throw new ConfigException("AUGMENTER_REQUEST_DEADLINE must be positive and below the caller's 3s budget");
         }
-        return new Settings(domain, service, environment,
+        Settings settings = new Settings(domain, service, environment,
                 (int) num("AUGMENTER_PORT", 8080, 0), (int) num("AUGMENTER_MANAGEMENT_PORT", 9090, 0),
                 roots, inters, List.copyOf(prefixes), ca,
                 dur("AUGMENTER_PKI_TIMEOUT", "800ms"),
@@ -124,6 +135,24 @@ public final class SettingsLoader {
                 (int) num("AUGMENTER_CRL_CACHE_ENTRIES", 32, 1),
                 (int) num("AUGMENTER_MAX_CONCURRENT", 8, 1),
                 dur("AUGMENTER_QUEUE_WAIT", "200ms"), deadline, raw("AUGMENTER_HTTP_PROXY"));
+        checkHeap(settings);
+        return settings;
+    }
+
+    /**
+     * Fails fast when the worst case cannot fit: every slot holding a maximum-size PDF (about five times its size) plus a full
+     * CRL cache. An out-of-memory exit under load is worse than a refusal to start, and the heap dump is disabled by design.
+     */
+    private void checkHeap(final Settings s) {
+        long perRequest = Math.multiplyExact(s.maxPdfBytes(), (long) HEAP_PER_PDF_FACTOR);
+        long worst = Math.addExact(Math.multiplyExact(perRequest, (long) s.maxConcurrent()),
+                Math.multiplyExact(s.maxCrlBytes(), (long) s.crlCacheEntries()));
+        if (worst > heapBytes) {
+            throw new ConfigException("AUGMENTER_MAX_PDF_BYTES, AUGMENTER_MAX_CONCURRENT, AUGMENTER_MAX_CRL_BYTES and "
+                    + "AUGMENTER_CRL_CACHE_ENTRIES need up to " + (worst >> 20) + " MiB of heap (max PDF x " + HEAP_PER_PDF_FACTOR
+                    + " x concurrent requests, plus the CRL cache) but the JVM has " + (heapBytes >> 20)
+                    + " MiB: lower one of them or raise -Xmx and the memory limit");
+        }
     }
 
     /** Upper bound: a body is held in one byte[] (an int index) and each request needs about five times its size in heap. */
