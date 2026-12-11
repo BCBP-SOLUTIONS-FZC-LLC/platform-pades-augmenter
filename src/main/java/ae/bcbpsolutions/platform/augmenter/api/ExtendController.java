@@ -32,15 +32,22 @@ public class ExtendController {
     private final ConcurrencyGate gate;
     private final AugmentMetrics metrics;
     private final long maxPdfBytes;
+    private final java.time.Duration readDeadline;
 
     @Autowired
     public ExtendController(final ExtendService service, final ConcurrencyGate gate, final AugmentMetrics metrics,
             final Settings settings) {
-        this(service, gate, metrics, settings.maxPdfBytes());
+        this(service, gate, metrics, settings.maxPdfBytes(), settings.requestDeadline());
     }
 
     public ExtendController(final ExtendService service, final ConcurrencyGate gate, final AugmentMetrics metrics,
             final long maxPdfBytes) {
+        this(service, gate, metrics, maxPdfBytes, java.time.Duration.ofSeconds(2));
+    }
+
+    public ExtendController(final ExtendService service, final ConcurrencyGate gate, final AugmentMetrics metrics,
+            final long maxPdfBytes, final java.time.Duration readDeadline) {
+        this.readDeadline = readDeadline;
         this.service = service;
         this.gate = gate;
         this.metrics = metrics;
@@ -55,7 +62,7 @@ public class ExtendController {
         try {
             // 1. Admit
             String ct = req.getContentType();
-            if (ct == null || !ct.toLowerCase(Locale.ROOT).startsWith("application/pdf")) {
+            if (!isPdf(ct)) {
                 throw ExtendException.badInput("bad_pdf", "Content-Type must be application/pdf");
             }
             long declared = req.getContentLengthLong();
@@ -67,7 +74,13 @@ public class ExtendController {
                     throw ExtendException.unavailable("busy", 503, "no capacity is available", null);
                 }
                 // 2. Read
-                byte[] in = BodyReader.read(req.getInputStream(), maxPdfBytes, declared);
+                byte[] in;
+                try {
+                    in = BodyReader.read(req.getInputStream(), maxPdfBytes, declared, System.nanoTime() + readDeadline.toNanos());
+                } catch (IOException e) {
+                    // A slow sender or a client that went away is the client's problem, not a service error.
+                    throw ExtendException.badInput("bad_pdf", "the request body could not be read in time");
+                }
                 if (in == null) {
                     throw ExtendException.tooLarge();
                 }
@@ -82,7 +95,7 @@ public class ExtendController {
             done(id, false, e.code().wire(), e.reason(), inBytes, -1, t0, e);
             return ResponseEntity.status(e.status()).contentType(MediaType.APPLICATION_JSON)
                     .body(new ErrorBody(e.code().wire(), e.chain(), e.getMessage()));
-        } catch (IOException | RuntimeException | StackOverflowError | OutOfMemoryError e) {
+        } catch (RuntimeException | StackOverflowError | OutOfMemoryError e) {
             if (e instanceof OutOfMemoryError) {
                 throw (OutOfMemoryError) e; // -XX:+ExitOnOutOfMemoryError
             }
@@ -91,6 +104,18 @@ public class ExtendController {
             done(id, false, x.code().wire(), x.reason(), inBytes, -1, t0, x);
             return ResponseEntity.status(500).contentType(MediaType.APPLICATION_JSON)
                     .body(new ErrorBody(x.code().wire(), null, x.getMessage()));
+        }
+    }
+
+    private static boolean isPdf(final String contentType) {
+        if (contentType == null) {
+            return false;
+        }
+        try {
+            MediaType m = MediaType.parseMediaType(contentType);
+            return "application".equals(m.getType().toLowerCase(Locale.ROOT)) && "pdf".equals(m.getSubtype().toLowerCase(Locale.ROOT));
+        } catch (org.springframework.http.InvalidMediaTypeException e) {
+            return false;
         }
     }
 

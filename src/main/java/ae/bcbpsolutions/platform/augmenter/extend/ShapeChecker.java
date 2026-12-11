@@ -47,7 +47,7 @@ public final class ShapeChecker {
             }
         } catch (ExtendException e) {
             throw e;
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | StackOverflowError e) {
             throw ExtendException.badInput("bad_pdf", "the document is not a readable PDF");
         }
         TimestampToken ts = tst.get(0);

@@ -119,11 +119,22 @@ public final class SettingsLoader {
                 (int) num("AUGMENTER_PORT", 8080, 0), (int) num("AUGMENTER_MANAGEMENT_PORT", 9090, 0),
                 roots, inters, List.copyOf(prefixes), ca,
                 dur("AUGMENTER_PKI_TIMEOUT", "800ms"),
-                num("AUGMENTER_MAX_PDF_BYTES", 64L * 1024 * 1024, 1),
+                maxPdf(),
                 num("AUGMENTER_MAX_CRL_BYTES", 10L * 1024 * 1024, 1),
                 (int) num("AUGMENTER_CRL_CACHE_ENTRIES", 32, 1),
                 (int) num("AUGMENTER_MAX_CONCURRENT", 8, 1),
                 dur("AUGMENTER_QUEUE_WAIT", "200ms"), deadline, raw("AUGMENTER_HTTP_PROXY"));
+    }
+
+    /** Upper bound: a body is held in one byte[] (an int index) and each request needs about five times its size in heap. */
+    private static final long MAX_PDF_CEILING = 1024L * 1024 * 1024;
+
+    private long maxPdf() {
+        long v = num("AUGMENTER_MAX_PDF_BYTES", 64L * 1024 * 1024, 1);
+        if (v > MAX_PDF_CEILING) {
+            throw new ConfigException("AUGMENTER_MAX_PDF_BYTES must not exceed 1073741824 (1 GiB)");
+        }
+        return v;
     }
 
     private static String checkPrefix(final String p) {
@@ -135,7 +146,7 @@ public final class SettingsLoader {
             }
             return p;
         } catch (IllegalArgumentException e) {
-            throw new ConfigException("AUGMENTER_PKI_URL_PREFIXES: not an absolute http(s) URL prefix: " + p);
+            throw new ConfigException("AUGMENTER_PKI_URL_PREFIXES: not an absolute http(s) URL prefix");
         }
     }
 }

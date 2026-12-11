@@ -107,6 +107,17 @@ class SettingsLoaderTest {
     }
 
     @Test
+    void maxPdfBytesHasACeilingAndErrorsNeverEchoValues() {
+        env.put("AUGMENTER_MAX_PDF_BYTES", "1073741825");
+        bad("AUGMENTER_MAX_PDF_BYTES must not exceed");
+        env.put("AUGMENTER_MAX_PDF_BYTES", "1073741824");
+        assertThat(SettingsLoader.load(env::get).maxPdfBytes()).isEqualTo(1073741824L);
+        env.put("AUGMENTER_MAX_PDF_BYTES", "20971520");
+        env.put("AUGMENTER_PKI_URL_PREFIXES", "ftp://secret-host/x");
+        assertThatThrownBy(() -> SettingsLoader.load(env::get)).hasMessageNotContaining("secret-host");
+    }
+
+    @Test
     void urlPrefixesMustBeAbsoluteHttpUrls() {
         for (String p : new String[] {"relative/path", "ftp://h/x", "https://u:p@h/x", "https://h/x?q=1", " , "}) {
             env.put("AUGMENTER_PKI_URL_PREFIXES", p);

@@ -14,6 +14,8 @@ spring:
 server:
   port: ${AUGMENTER_PORT:8080}
   shutdown: graceful
+  tomcat:
+    connection-timeout: 5s   # one blocking socket read; BodyReader adds the total limit (a client sending a byte at a time)
   error:
     include-message: never
     include-stacktrace: never
