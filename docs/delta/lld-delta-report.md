@@ -44,7 +44,7 @@ Conflict to settle: §14.1 says **no CPU limit** (avoids CFS throttling), while 
 
 Still needed: Tender's peak seals per minute and the PDF size p50, p95 and maximum. Without them the numbers remain assumptions. DEV load run to follow deployment: p50/p95, CPU, heap, GC pauses, queue wait, throughput limit.
 
-## C. Edits to `platform-sealing` §7.5.2 (applied to its LLD as rev 1.11, uncommitted in that repository)
+## C. Edits to `platform-sealing` §7.5.2 (applied to its LLD as rev 1.11; the current revision is 1.12, which also merged its own delta report as Appendix B)
 
 1. §7.5.2 "Observed": output is not byte-reproducible (second `/ID`, `/Certs` order); checker and fixtures must ignore both.
 2. §7.5.2 "Observed": the augmenter's own output is read by the EU DSS validator as B-LT (TOTAL_PASSED) and passes `TestPDF_EUDSSOutput` (PKI file order root, leaf, sealing intermediate, TSA intermediate).
