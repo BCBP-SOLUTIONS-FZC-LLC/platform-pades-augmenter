@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What This Repo Is
 
-`platform-pades-augmenter` is a **stateless Java 21 service** (Spring Boot 4.2.0, EU DSS 6.5.1, `v1.0.0` in development, **not tagged**). It takes a PDF that `platform-sealing` has already signed and timestamped at **PAdES-B-T** and returns it extended to **PAdES-B-LT**: one incremental update with a Document Security Store (certificates, OCSP responses, CRLs). It then checks its own output. One business endpoint, `POST /v1/extend`; health, readiness and metrics on a separate management port.
+`platform-pades-augmenter` is a **stateless Java 21 service** (Spring Boot 4.2.0, EU DSS 6.5.1, `v1.0.0` prepared, awaiting the maintainer's tag). It takes a PDF that `platform-sealing` has already signed and timestamped at **PAdES-B-T** and returns it extended to **PAdES-B-LT**: one incremental update with a Document Security Store (certificates, OCSP responses, CRLs). It then checks its own output. One business endpoint, `POST /v1/extend`; health, readiness and metrics on a separate management port.
 
 It is a **deployed service** (distroless image, Helm chart, Istio), called by `platform-sealing` inside the Tender Service. It holds **no key**, signs nothing, timestamps nothing and stores nothing. The input PDFs are **tender documents** (customer content).
 
@@ -116,10 +116,10 @@ Read once by `SettingsLoader`: `OBSERVABILITY_DOMAIN`, `APP_ENV` or `ENVIRONMENT
 
 ## Current Status (2026-12-11)
 
-- `v1.0.0` is in development and **not tagged**; the user has not asked to tag it. Phases 0 to 5 and the Definition of Done work are done. Checkstyle, SpotBugs and the coverage gate are green; Trivy finds nothing on the image.
+- `v1.0.0` is prepared (release commit `chore(release): v1.0.0`, 2026-12-12) and **not tagged**; the user has not asked to tag it, and a maintainer creates the tag. Phases 0 to 5 and the Definition of Done work are done. Checkstyle, SpotBugs and the coverage gate are green; Trivy finds nothing on the image.
 - CI has run on GitHub and is green (PR #1 merged; the OWASP scan uses the `NVD_API_KEY` secret with the Sonatype OSS Index analyzer off, the conformance job `GO_PRIVATE_TOKEN`). AUG-OQ-1 (EU DSS licence) is closed: Legal approved it with no further obligations.
 - Not yet: production sizing (DEV load run, Tender's peak rate and size distribution, the CPU-limit decision); an image push (the registry is Platform's); ratification of the `platform_pades_augment_*` metrics and the `domain` vocabulary value (fixtures use `documents`); LLD rev 0.8 only partly applied.
-- Versions: `pom.xml` is `1.0.0-SNAPSHOT` and the chart's `appVersion` is `1.0.0`; `release.yml` runs `.github/scripts/verify-versions.sh` (chart `appVersion` equals the tag's base version, pom is that version or its `-SNAPSHOT`).
+- Versions: `pom.xml` is `1.0.0` and the chart's `appVersion` is `1.0.0`; `release.yml` runs `.github/scripts/verify-versions.sh` (chart `appVersion` equals the tag's base version, pom is that version or its `-SNAPSHOT`).
 
 The open items, each with an owner and a recommendation, are in [`docs/handover/open-items.md`](../docs/handover/open-items.md).
 

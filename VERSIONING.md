@@ -56,7 +56,7 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md#dependency-policy). In short: dependenci
 
 | Version | Status | Artefact | Supported until |
 |---------|--------|----------|-----------------|
-| `v1.0.x` | In development, **not tagged** | image `platform-pades-augmenter`, chart `platform-pades-augmenter` | Active |
+| `v1.0.x` | `v1.0.0` prepared 2026-12-12, **awaiting the maintainer's tag** | image `platform-pades-augmenter`, chart `platform-pades-augmenter` | Active |
 | `< v1.0.0` | n/a | n/a | No tagged releases |
 
 Only the latest release is supported. After a new **MAJOR** line ships, the previous major receives **security fixes only**, and `/v1` stays served for as long as `platform-sealing` needs it, for a period the platform team sets.
