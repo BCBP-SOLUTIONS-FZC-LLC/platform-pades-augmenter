@@ -121,7 +121,7 @@ Dependabot version updates are not enabled; a bump is made on purpose.
 | Layer | Location | Notes |
 |-------|----------|-------|
 | Unit and component | `src/test/java/.../{api,extend,dss,pki,limits,config,observability}` | No Docker. The shape checker, self-check, recorder, service, controller, settings, gate, loader and cache |
-| Integration | `.../pki/TlsIntegrationTest`, `.../extend`, `testsupport/` | The real DSS stack against a TLS-served test PKI (`PkiServer`, `TestPki`, `BtFactory`) |
+| Integration | `.../extend/TlsIntegrationTest`, `testsupport/` | The real DSS stack against a TLS-served test PKI (`PkiServer`, `TestPki`, `BtFactory`) |
 | Contract | `.../contract/` | `FrozenEvidenceTest` against observed EU DSS output; `EuDssValidatorInteropTest` |
 | Fuzz | `.../contract/ShapeAndSelfCheckFuzzTest` | Seeded mutation of the shape check and self-check |
 | Data handling | `.../dataprobe/` | `NoTempFilesTest`, `NoDumpsTest` in child JVMs |

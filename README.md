@@ -443,7 +443,7 @@ Keeping scope to **extension** keeps the service small enough to audit and safe 
 
 ## Contributing
 
-The rules: small one-concern commits with their tests in the same commit; the LLDs win until code lands, and where the code must differ, the difference goes in [`docs/delta/lld-delta-report.md`](docs/delta/lld-delta-report.md); no new dependency without approval (LLD §3.1); tender documents are never logged, written to disk or put in a heap dump; never touch the signed revision. The PR template carries the checklist.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, where code belongs, how to change the service and how a release is cut. The rules: small one-concern commits with their tests in the same commit; the LLDs win until code lands, and where the code must differ, the difference goes in [`docs/delta/lld-delta-report.md`](docs/delta/lld-delta-report.md); no new dependency without approval (LLD §3.1); tender documents are never logged, written to disk or put in a heap dump; never touch the signed revision. The PR template carries the checklist.
 
 | Document | Description |
 |---|---|
@@ -456,6 +456,7 @@ The rules: small one-concern commits with their tests in the same commit; the LL
 | [`docs/legal/aug-oq-1-eu-dss-licence-brief.md`](docs/legal/aug-oq-1-eu-dss-licence-brief.md) | The EU DSS licence question for Legal |
 | [`docs/spikes/`](docs/spikes) | The AUG-R-1 spike: what EU DSS writes |
 | [`docs/manual/acrobat-ltv-check.md`](docs/manual/acrobat-ltv-check.md) | Manual check of an output in a PDF reader |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Setup, layout, data-handling rules, how to change the service, checklist, release |
 | [CHANGELOG.md](CHANGELOG.md) | Per-version changes |
 | [SECURITY.md](SECURITY.md) | Vulnerability reporting and the trust model |
 | [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) | Third-party licences (a stub until Legal answers AUG-OQ-1) |
