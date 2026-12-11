@@ -360,7 +360,7 @@ This is a service: a release is a **git tag** that produces a container image, a
 | CycloneDX SBOMs (Maven and image) | attached to the GitHub Release | Compliance and audit |
 | GitHub Release | created by `release.yml` from the CHANGELOG section | Release notes |
 
-`release.yml` pushes the image after the gates pass (`publish-image.yml`): `ghcr.io/bcbp-solutions-fzc-llc/platform-pades-augmenter:vX.Y.Z` and `:X.Y.Z`, never overwriting a tag, with no `latest`. AWS ECR replaces GHCR later by changing the registry setting and login step in that workflow. Deploying is Platform's step.
+`release.yml` pushes the image after the gates pass (`publish-image.yml`): `ghcr.io/bcbp-solutions-fzc-llc/platform-pades-augmenter:vX.Y.Z` and `:X.Y.Z` (never overwritten) and `:latest` (moved only by a stable release that is the highest version). Deploy a version, not `latest`. AWS ECR replaces GHCR later by changing the registry setting and login step in that workflow. Deploying is Platform's step.
 
 ### Versioning
 

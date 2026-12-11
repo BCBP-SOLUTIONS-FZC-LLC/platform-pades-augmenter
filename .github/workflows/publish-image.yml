@@ -5,8 +5,13 @@
 # was released before this workflow existed.
 #
 # It builds from the tag with the same Dockerfile the image gate scanned (base images pinned by digest), and
-# pushes two tags: vX.Y.Z and X.Y.Z. There is no `latest`: a deployment names a version. A tag that is
-# already in the registry is never overwritten: the job fails instead.
+# pushes vX.Y.Z and X.Y.Z, which are immutable: a version tag already in the registry is never overwritten
+# and the job fails instead. A stable release also moves `latest` to it, but only if it is the highest stable
+# version tag (a rebuild of an older tag never moves `latest` back) and never for a prerelease (-rc.N).
+# Deployments should still name a version, not `latest`.
+#
+# Manual run with latest_only: build nothing and point `latest` at the image already published for the tag
+# (used once, for a release published before `latest` existed).
 #
 # Registry: GitHub Container Registry today. To move to AWS ECR, change REGISTRY below and replace the
 # "Log in" step with the ECR login (aws-actions/configure-aws-credentials with an OIDC role, then
@@ -21,12 +26,22 @@ name: Publish image
         description: 'Release tag to publish (e.g. v1.0.0)'
         type: string
         required: true
+      latest_only:
+        description: 'Only point latest at the image already published for this tag (no build)'
+        type: boolean
+        required: false
+        default: false
   workflow_dispatch:
     inputs:
       tag:
         description: 'Release tag to publish (e.g. v1.0.0)'
         type: string
         required: true
+      latest_only:
+        description: 'Only point latest at the image already published for this tag (no build)'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -69,41 +84,75 @@ jobs:
           set -euo pipefail
           case "$RELEASE_TAG" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "::error::'$RELEASE_TAG' is not a version tag"; exit 1 ;; esac
           repo="${GITHUB_REPOSITORY,,}"   # registries want lower case; the organisation name has capitals
+          # latest only for a stable release (no '-rc.N') that is the highest stable version tag
+          push_latest=false
+          case "$RELEASE_TAG" in
+            *-*) ;;
+            *)
+              highest="$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' | grep -v -- '-' | sort -V | tail -1)"
+              [ "$highest" = "$RELEASE_TAG" ] && push_latest=true
+              ;;
+          esac
           {
             echo "IMAGE=${REGISTRY}/${repo}"
             echo "TAG_V=${RELEASE_TAG}"
             echo "TAG_PLAIN=${RELEASE_TAG#v}"
+            echo "PUSH_LATEST=${push_latest}"
+            echo "LATEST_ONLY=${{ inputs.latest_only == true }}"
           } >> "$GITHUB_ENV"
+          echo "latest moves with this release: ${push_latest}"
 
       - name: Log in to the registry
         env:
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: echo "$REGISTRY_TOKEN" | docker login "$REGISTRY" -u "$GITHUB_ACTOR" --password-stdin
 
-      # A published version is immutable: stop if either tag is already there.
-      - name: Refuse to overwrite an existing tag
+      # A published version is immutable: stop if either version tag is already there (latest_only needs it there).
+      - name: Check the version tags
         run: |
           set -euo pipefail
           for t in "$TAG_V" "$TAG_PLAIN"; do
             if docker manifest inspect "${IMAGE}:${t}" >/dev/null 2>&1; then
-              echo "::error::${IMAGE}:${t} already exists in the registry; a published version is never overwritten"
-              exit 1
+              [ "$LATEST_ONLY" = true ] || { echo "::error::${IMAGE}:${t} already exists in the registry; a published version is never overwritten"; exit 1; }
+            else
+              [ "$LATEST_ONLY" != true ] || { echo "::error::${IMAGE}:${t} is not in the registry, so there is nothing to point latest at"; exit 1; }
             fi
           done
+          if [ "$LATEST_ONLY" = true ] && [ "$PUSH_LATEST" != true ]; then
+            echo "::error::latest only follows the highest stable release; ${RELEASE_TAG} is not it"
+            exit 1
+          fi
 
       - name: Build the image
+        if: ${{ inputs.latest_only != true }}
         run: |
           set -euo pipefail
+          latest=()
+          [ "$PUSH_LATEST" = true ] && latest=(-t "${IMAGE}:latest")
           docker build --pull \
             --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
             --label "org.opencontainers.image.version=${TAG_PLAIN}" \
             --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" \
             --label "org.opencontainers.image.title=platform-pades-augmenter" \
-            -t "${IMAGE}:${TAG_V}" -t "${IMAGE}:${TAG_PLAIN}" .
+            -t "${IMAGE}:${TAG_V}" -t "${IMAGE}:${TAG_PLAIN}" "${latest[@]}" .
 
       - name: Push
+        if: ${{ inputs.latest_only != true }}
         run: |
           set -euo pipefail
           docker push "${IMAGE}:${TAG_V}"
           docker push "${IMAGE}:${TAG_PLAIN}"
-          echo "Published ${IMAGE}:${TAG_V} and ${IMAGE}:${TAG_PLAIN}" >> "$GITHUB_STEP_SUMMARY"
+          msg="Published ${IMAGE}:${TAG_V} and ${IMAGE}:${TAG_PLAIN}"
+          if [ "$PUSH_LATEST" = true ]; then
+            docker push "${IMAGE}:latest"
+            msg="${msg} and ${IMAGE}:latest"
+          fi
+          echo "$msg" >> "$GITHUB_STEP_SUMMARY"
+
+      # latest_only: no build, a registry-side retag of the image already published for the tag.
+      - name: Point latest at the published image
+        if: ${{ inputs.latest_only == true }}
+        run: |
+          set -euo pipefail
+          docker buildx imagetools create -t "${IMAGE}:latest" "${IMAGE}:${TAG_V}"
+          echo "latest now points at ${IMAGE}:${TAG_V}" >> "$GITHUB_STEP_SUMMARY"

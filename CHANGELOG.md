@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **The release image is pushed to the registry:** `publish-image.yml` (called by `release.yml` after every gate, or run by hand for an earlier tag) builds the image from the tag and pushes `ghcr.io/bcbp-solutions-fzc-llc/platform-pades-augmenter:vX.Y.Z` and `:X.Y.Z`. It never overwrites a tag, publishes no `latest`, and labels the image with its source, version and revision. AWS ECR replaces GHCR later by changing the registry setting and login step.
+- **The release image is pushed to the registry:** `publish-image.yml` (called by `release.yml` after every gate, or run by hand for an earlier tag) builds the image from the tag and pushes `ghcr.io/bcbp-solutions-fzc-llc/platform-pades-augmenter:vX.Y.Z` and `:X.Y.Z`. It never overwrites a version tag, moves `:latest` only for a stable release that is the highest version (never for an `-rc`, never back to an older release), and labels the image with its source, version and revision. AWS ECR replaces GHCR later by changing the registry setting and login step.
 
 ### Not yet
 
