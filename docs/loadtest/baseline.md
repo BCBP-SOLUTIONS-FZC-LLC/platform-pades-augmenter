@@ -33,7 +33,7 @@ Reading:
   must not see that many concurrent 20 MB bodies.
 - Error-level log lines: 0 in every run. Bodies were never logged.
 
-Proposal for Platform to apply (not applied by us; to be confirmed in DEV with Tender's real rate and real PKI latency):
+Proposal for Platform to apply (partly applied since: 4 slots and 20 MiB are now the service defaults and the chart's values; the CPU and memory requests below are not; to be confirmed in DEV with Tender's real rate and real PKI latency):
 - Start at `AUGMENTER_MAX_CONCURRENT=4` (not 8). Four fills 2 CPUs; 8 only grows queueing and heap.
 - Resources per pod: requests 2 CPU / 2 Gi, limits 2 CPU / 3 Gi, `-Xmx2g` unchanged.
 - Scale out by replicas (HPA on CPU), not by raising concurrency. Expect about 4 rps per pod for 5 MB documents.

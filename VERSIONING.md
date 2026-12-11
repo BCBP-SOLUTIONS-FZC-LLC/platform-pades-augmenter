@@ -96,7 +96,7 @@ The release workflow (`.github/workflows/release.yml`) automates validation and 
    docker build --pull -t platform-pades-augmenter:dev . && ./mvnw -B -ntp -Pe2e -Dcheckstyle.skip -Dspotbugs.skip test
    bash scripts/docs-check.sh && scripts/conformance-metrics.sh && IMAGE=platform-pades-augmenter:dev scripts/conformance-spans.sh
    ```
-   Before the **first** production deployment, the EU DSS licence answer from Legal (AUG-OQ-1) must be on file and `THIRD-PARTY-NOTICES.md` completed.
+   Before the **first** production deployment, the EU DSS licence answer from Legal (AUG-OQ-1) is approved (2026-12-11) and `THIRD-PARTY-NOTICES.md` holds the LGPL-2.1 text; the written reference of Legal's answer must be recorded in it.
 
 4. **Create and push an annotated tag** on `main`; this triggers the release workflow:
    ```bash
@@ -106,7 +106,7 @@ The release workflow (`.github/workflows/release.yml`) automates validation and 
 
 5. **The release workflow** (triggered by the tag) will:
    - Verify that the tag points at HEAD and is reachable from `origin/main`, and that the CHANGELOG has a section for it.
-   - Re-run, at the exact tagged commit, the test gate (JaCoCo, metrics conformance, e2e on the built image), the quality gate (Checkstyle, SpotBugs, docs-check, licence, Helm lint and kubeconform), the dependency scan, and the image gate (Trivy, span conformance).
+   - Re-run, at the exact tagged commit, the test gate (JaCoCo, metrics conformance, e2e on the built image), the quality gate (Checkstyle, SpotBugs, docs-check, licence, Helm lint, `chart-check.sh` and kubeconform), the dependency scan, and the image gate (Trivy, span conformance).
    - Create a **GitHub Release** with the CHANGELOG section as release notes and the CycloneDX SBOMs attached.
    - **Not** push an image: the registry is Platform's decision and is open.
 

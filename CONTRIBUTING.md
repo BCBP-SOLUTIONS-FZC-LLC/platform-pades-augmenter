@@ -50,15 +50,15 @@ src/main/java/ae/bcbpsolutions/platform/augmenter/
   observability/   ← metrics, spans, buckets, log identity fields
 src/test/java/...  ← unit, integration, contract, dataprobe, e2e, architecture
 src/test/resources/← testdata/ (B-T fixtures, observed EU DSS output), observability/ (pinned registry, log fields)
-deploy/helm/       ← the chart (Deployment, Service, PDB, HPA, NetworkPolicy, ServiceMonitor, Istio)
+deploy/helm/       ← the chart (Deployment, Service, ServiceAccount, PDB, HPA, NetworkPolicy, ServiceMonitor, PrometheusRule, Istio) and `monitoring/` (alerts, SLO rules, adapter rule, dashboard)
 config/            ← checkstyle.xml, spotbugs-exclude.xml, dependency-check-suppressions.xml
 scripts/           ← conformance-metrics.sh, conformance-spans.sh, docs-check.sh, chart-check.sh, mvn.sh, install-hooks.sh, compose-up.sh, make-bt.sh
 .githooks/         ← pre-commit and pre-push (installed by scripts/install-hooks.sh)
 loadtest/          ← the Phase 5 load harness
-docs/              ← lld/ (design), delta/ (where code departs), architecture/mermaid/, observability/, loadtest/, legal/, spikes/, manual/
+docs/              ← lld/ (design), delta/ (where code departs), architecture/mermaid/, observability/, loadtest/, legal/, spikes/, manual/, handover/ (open items with owners)
 ```
 
-**Dependency rule:** `api → extend → dss`, with `pki` the only network code and `observability` fed by all of them. `ArchitectureTest` is the source of truth for who may import whom, and `ARCHITECTURE.md` has the graph. A new import between packages fails the build: change the test, `ARCHITECTURE.md` and `docs/architecture/mermaid/package-dependencies.mmd` together, and argue it in review.
+**Dependency rule:** `api → extend → dss`, with `limits` used by `api`, `extend`, `pki` and `config`, `pki` the only network code and `observability` fed by all of them. `ArchitectureTest` is the source of truth for who may import whom, and `ARCHITECTURE.md` has the graph. A new import between packages fails the build: change the test, `ARCHITECTURE.md` and `docs/architecture/mermaid/package-dependencies.mmd` together, and argue it in review.
 
 ## Data handling: the rules that never bend
 
@@ -119,7 +119,7 @@ EU DSS, PDFBox and BouncyCastle parse and verify untrusted input inside this pro
 1. Dependencies come from the pinned BOMs (`spring-boot-dependencies`, `dss-bom`); an override is a recorded decision (the delta report), not a convenience.
 2. Every bump is a pull request that passes the dependency scan, the licence check, `FrozenEvidenceTest`, `ShapeAndSelfCheckFuzzTest` and the e2e suite, with a note on what changed in the parsers.
 3. A new OWASP suppression goes in `config/dependency-check-suppressions.xml` with a reason, an owner and an expiry date, and is reviewed like code.
-4. The base image is `gcr.io/distroless/java21-debian13:nonroot` and the OpenTelemetry agent is pinned by version and SHA-256 in the `Dockerfile`; bump them on purpose and rebuild.
+4. Both base images (`eclipse-temurin:21-jdk`, `gcr.io/distroless/java21-debian13:nonroot`) are pinned by digest and the OpenTelemetry agent by version and SHA-256 in the `Dockerfile`; bump them on purpose (`/dependency-bump`) and rebuild.
 
 Dependabot version updates are not enabled; a bump is made on purpose.
 
@@ -191,5 +191,5 @@ See **[VERSIONING.md § Maintainer release process](./VERSIONING.md#maintainer-r
 1. All gates pass on the commit: `./mvnw verify`, the e2e job, `-Plicense-check`, `-Pdependency-scan`, the conformance checks and the image scan. The EU DSS licence answer (AUG-OQ-1) is on file before the first production deployment.
 2. Move the `[Unreleased]` items to a new `## [X.Y.Z] - YYYY-MM-DD` section in `CHANGELOG.md` and commit it. Fold the delta report's entries into the LLD where the LLD owner agrees.
 3. A maintainer creates and pushes an annotated tag on `main`: `git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`. A pre-release such as `vX.Y.Z-rc.1` may use its base version's CHANGELOG section.
-4. `release.yml` verifies that the tag points at HEAD and is reachable from `origin/main` and that the CHANGELOG has a section, runs the CI gates at the tag, and creates the GitHub Release with the CHANGELOG notes and the SBOMs.
+4. `release.yml` verifies that the tag points at HEAD and is reachable from `origin/main` and that the CHANGELOG has a section, that the chart's `appVersion` and the pom match the tag (`verify-versions.sh`), runs the CI gates at the tag, and creates the GitHub Release with the CHANGELOG notes and the SBOMs.
 5. Tell Platform what to deploy and what changed: a new setting, a sizing change, or a `platform-sealing` change that must deploy first or together (LLD §17.3). A change to the contract is a new path version, never a patch.

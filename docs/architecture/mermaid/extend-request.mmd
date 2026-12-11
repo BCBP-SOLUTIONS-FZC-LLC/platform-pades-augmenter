@@ -17,9 +17,9 @@ sequenceDiagram
         C-->>L: 503 unavailable (busy)
     end
     C->>C: read body with a hard cap, in memory
-    C->>S: extend(pdf)
-    S->>S: start span augmenter.extend, run on a worker with the deadline
-    S->>D: shape check: parses, one signature, B-T, no DSS
+    C->>S: extend(pdf, what is left of the deadline)
+    S->>S: start span augmenter.extend, run on a bounded worker pool (no free thread: 503 busy)
+    S->>D: shape check: parses, one signature, B-T, no DSS, every leaf chains to the Platform Root (PKIX)
     alt shape refused
         S-->>L: 400 bad_input (reason)
     end
@@ -39,6 +39,10 @@ sequenceDiagram
     S->>S: self-check: input is a byte prefix, exactly one appended update
     alt self-check fails
         S-->>L: 500 unavailable (defect, error log, sizes only)
+    end
+    S->>R: every leaf has an OCSP token (a CRL-only leaf is stale_evidence)
+    alt leaf without OCSP
+        S-->>L: 503 evidence_unavailable
     end
     S-->>C: output bytes
     C-->>L: 200 application/pdf (B-LT)

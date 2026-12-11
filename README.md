@@ -4,9 +4,9 @@ The platform's **PAdES augmentation service**: it takes a PDF that `platform-sea
 
 **Repository:** `github.com/BCBP-SOLUTIONS-FZC-LLC/platform-pades-augmenter`
 **Runtime:** Java 21 (Temurin) · Spring Boot 4.2.0 · EU DSS 6.5.1 · distroless image (Debian 13), non-root, read-only root · a **deployed, stateless service**; the only caller today is `platform-sealing` inside the Tender Service
-**Design:** [`docs/lld/platform-pades-augmenter-lld.md`](docs/lld/platform-pades-augmenter-lld.md) (rev 0.8, partly applied); where the code differs, [`docs/delta/lld-delta-report.md`](docs/delta/lld-delta-report.md) (D1 to D18) says how, and once code lands, code and tests win. The contract it serves is `platform-sealing` §1.10 and §7.5, and that LLD wins where the two disagree. Layering is `api → extend → dss → pki`; only `pki/` opens network connections ([`ARCHITECTURE.md`](ARCHITECTURE.md), pinned by `ArchitectureTest`).
+**Design:** [`docs/lld/platform-pades-augmenter-lld.md`](docs/lld/platform-pades-augmenter-lld.md) (rev 0.8, partly applied); where the code differs, [`docs/delta/lld-delta-report.md`](docs/delta/lld-delta-report.md) (D1 to D27) says how, and once code lands, code and tests win. The contract it serves is `platform-sealing` §1.10 and §7.5, and that LLD wins where the two disagree. Layering is `api → extend → dss`, with `pki` fed by the data loader and the only package that opens network connections; `extend` and `pki` also share the small `limits` package (`RequestBudget`, the time left to a request) ([`ARCHITECTURE.md`](ARCHITECTURE.md), pinned by `ArchitectureTest`).
 
-> **Status:** Phases 0 to 5 are implemented and tested (82 tests; the e2e suite runs on the built image). **Not yet:** a first CI run on GitHub, the DEV load run and production sizing, and recording the written reference of Legal's EU DSS approval (**AUG-OQ-1**, approved) in `THIRD-PARTY-NOTICES.md`. Nothing is deployed and nothing is tagged. [ARCHITECTURE.md](ARCHITECTURE.md) has the status table.
+> **Status:** Phases 0 to 5 are implemented and tested (96 tests; the 11-case e2e suite runs on the built image). **Not yet:** a first CI run on GitHub (the open items, with owners and recommendations, are in [`docs/handover/open-items.md`](docs/handover/open-items.md)), the DEV load run and production sizing, and recording the written reference of Legal's EU DSS approval (**AUG-OQ-1**, approved) in `THIRD-PARTY-NOTICES.md`. Nothing is deployed and nothing is tagged. [ARCHITECTURE.md](ARCHITECTURE.md) has the status table.
 
 ---
 
@@ -53,9 +53,9 @@ One business endpoint on the API port (`AUGMENTER_PORT`, default 8080, plain HTT
 
 | `code` | HTTP | When | `platform-sealing` maps it to |
 |---|---|---|---|
-| `bad_input` | 400, 413 | Not a PDF or the wrong content type; unparseable; not exactly one signature; no signature timestamp; a DSS already present; over `AUGMENTER_MAX_PDF_BYTES` (413) | `ErrSealingUnavailable`, `augment_invalid` |
+| `bad_input` | 400, 413 | Not a PDF or the wrong content type; unparseable; not exactly one signature; no signature timestamp; a DSS already present; **a signer or timestamp certificate that does not chain to the Platform Root** (reason `bad_pdf`); a body not received within the request deadline; over `AUGMENTER_MAX_PDF_BYTES` (413) | `ErrSealingUnavailable`, `augment_invalid` |
 | `revoked` | 422 | A certificate of the signer chain (`chain: signer`) or the TSA chain (`chain: tsa`) is revoked or `unknown` | `cert_revoked` (`ErrSealingUnavailable` or `ErrTimestampUnavailable`) |
-| `evidence_unavailable` | 503 | OCSP or CRL missing, stale (`producedAt < T − 60 s`), refused by the allowlist, unreachable, a TLS failure or an invalid response | `ErrRevocationUnavailable`, `revocation_unavailable` |
+| `evidence_unavailable` | 503 | OCSP or CRL missing, stale (`producedAt < T − 60 s`), **an end-entity certificate evidenced only by a CRL (refused as `stale_evidence`)**, refused by the allowlist, unreachable, a TLS failure, an invalid or unreadable response | `ErrRevocationUnavailable`, `revocation_unavailable` |
 | `unavailable` | 503, 500 | No concurrency slot, shutting down, the request deadline passed, a self-check failure or an unexpected error | retried once, then `augmenter_unavailable` |
 
 A 4xx is never retried by the caller; a 5xx is retried once. The `message` is short fixed English text and never contains document content.
@@ -85,12 +85,12 @@ Every refusal happens **before** EU DSS extends anything, and returns a `4xx` wi
 |---|---|
 | The content type is `application/pdf` | `ExtendController`; else `400 bad_input`, `bad_pdf` |
 | The body is within the limit, even when the header lies | `AUGMENTER_MAX_PDF_BYTES` checked against `Content-Length`, then `BodyReader` with a hard cap while reading; else `413`, `too_large` |
-| A concurrency slot is free within `AUGMENTER_QUEUE_WAIT` | `ConcurrencyGate`; else `503 unavailable`, `busy` |
+| A concurrency slot is free within `AUGMENTER_QUEUE_WAIT`, and the worker pool (sized `AUGMENTER_MAX_CONCURRENT`, no queue, so abandoned workers still count) has a thread | `ConcurrencyGate` and a bounded `ThreadPoolExecutor`; else `503 unavailable`, `busy` |
 | The PDF parses | `ShapeChecker` (EU DSS); else `400`, `bad_pdf` |
 | Exactly one signature | `ShapeChecker`; else `400`, `signature_count` |
 | The signature is B-T: it carries a signature timestamp token | `ShapeChecker`; else `400`, `no_timestamp` |
 | There is no DSS yet | `ShapeChecker`; else `400`, `dss_present` (re-extension is not part of v1) |
-| Only chains to the Platform Root are extended | the trusted source holds only the Root; `setCheckRevocationForUntrustedChains(false)` |
+| Only chains to the Platform Root are extended | `ShapeChecker` builds a PKIX path (no revocation, at the timestamp's time) from every end-entity certificate to `AUGMENTER_TRUST_ROOTS_FILE`: an untrusted chain is `400 bad_input`; the trusted source holds only the Root; `setCheckRevocationForUntrustedChains(false)` |
 | Evidence is fetched only from allowlisted URLs | `AllowlistDataLoader` checks scheme, host and path prefix against `AUGMENTER_PKI_URL_PREFIXES`; AIA fetching is off; else `evidence_unavailable`, `url_not_allowed` |
 | PKI responses are bounded | OCSP 64 KiB, CRL `AUGMENTER_MAX_CRL_BYTES`; redirects are never followed |
 | The output is checked, not assumed | `SelfCheck`: the input is a byte prefix of the output and exactly one update follows; else `500 unavailable`, `self_check_failed` |
@@ -123,7 +123,7 @@ Full diagrams (layer model, package graph, the extend sequence, the error-mappin
 |---|---|
 | `ExtendController` | Admission (type, size, slot), bounded read, the answer, the log line and metrics |
 | `ConcurrencyGate`, `BodyReader`, `ReadinessGate` | At most `AUGMENTER_MAX_CONCURRENT` requests; a hard byte cap; readiness that turns false first on shutdown |
-| `ExtendService` | Runs one extension on a worker within `AUGMENTER_REQUEST_DEADLINE`; the `augmenter.extend` span |
+| `ExtendService` | Runs one extension on a bounded worker pool within what is left of `AUGMENTER_REQUEST_DEADLINE` (queue wait, upload and extension share it; the PKI fetches read the same budget through `limits/RequestBudget`); the `augmenter.extend` span |
 | `ShapeChecker`, `SelfCheck` | The input shape rules; the output prefix and one-update rule |
 | `DssServiceFactory`, `DssExtender` | One `PAdESService` per process (PDFBox, a `TSPSource` that always throws); `PAdES_BASELINE_LT` with the VRI dictionary |
 | `EvidenceRecorder`, `RecordingSources`, `CapturingAlert` | Request-scoped record of every OCSP status, `producedAt` and CRL serial; the verdict `revoked` or `stale_evidence` |
@@ -280,7 +280,7 @@ Read once at startup by `SettingsLoader`. A missing or unparseable value stops t
 | `AUGMENTER_REQUEST_DEADLINE` | `2500ms` | Server-side cap per request; must be positive and below the caller's 3 s |
 | `AUGMENTER_HTTP_PROXY` | empty | Egress proxy for PKI calls |
 
-Durations use `1500ms` / `2s` syntax. The image sets the JVM flags (`-Xmx2g`, `-XX:+UseG1GC`, `-XX:+ExitOnOutOfMemoryError`, no heap or core dumps) and the OpenTelemetry agent variables; do not override them in the Deployment.
+Durations use `1500ms` / `2s` syntax. The image sets the JVM flags (`-Xmx2g`, `-XX:+UseG1GC`, `-XX:+ExitOnOutOfMemoryError`, no heap or core dumps, `-XX:+DisableAttachMechanism`, `-XX:-UsePerfData`, no `hs_err` file, `-Djava.io.tmpdir=/tmp`), the OpenTelemetry agent variables (header capture and the logback appender pinned off) and Tomcat's `connection-timeout` of 5 s; do not override them in the Deployment.
 
 ---
 
@@ -295,7 +295,7 @@ Durations use `1500ms` / `2s` syntax. The image sets the JVM flags (`-Xmx2g`, `-
 | **Callers** | Istio STRICT mTLS and an `AuthorizationPolicy` for the adopters' service accounts only; the application does not check caller identity itself. If Istio is ever removed, in-app TLS with a SPIFFE or SAN check becomes mandatory first |
 | **Untrusted input** | Byte caps before parsing, one signature only, a concurrency gate, a request deadline, `-XX:+ExitOnOutOfMemoryError`, fuzzing of the shape and self-check |
 | **Fail closed** | No evidence, no B-LT; no fallback from OCSP to CRL for leaves; a revoked certificate is a refusal, not a warning |
-| **Container** | Distroless, non-root, read-only root filesystem, all capabilities dropped, in-memory `/tmp`; the OpenTelemetry agent is pinned by version and SHA-256 |
+| **Container** | Distroless, non-root, read-only root filesystem, all capabilities dropped, in-memory `/tmp`; both base images are pinned by digest and the OpenTelemetry agent by version and SHA-256 |
 | **Dependencies** | Only the LLD §3.1 modules; OWASP Dependency-Check (blocking at CVSS 7), the licence allowlist, Trivy on the image (HIGH and CRITICAL block), CycloneDX SBOMs; actions pinned to commit SHAs; the image is rebuilt weekly |
 | **Reporting** | Vulnerability reporting and the trust model: [SECURITY.md](SECURITY.md) |
 
@@ -320,7 +320,7 @@ The `platform_pades_augment_*` entries are **proposed** until governance ratifie
 
 Suggested alerts (LLD §12.4): `evidence_unavailable` above 20 % over 5 minutes; any `code="revoked"` (a Platform certificate is revoked: a security incident); any `reason="self_check_failed"` (a defect or an EU DSS behaviour change); `inflight` at `AUGMENTER_MAX_CONCURRENT` for 5 minutes. Proposed SLO: 99.9 % availability and p95 ≤ 1 s.
 
-**Sizing (proposal, not applied).** The local baseline ([`docs/loadtest/baseline.md`](docs/loadtest/baseline.md)) supports `AUGMENTER_MAX_CONCURRENT=4`, requests 2 CPU and 2 GiB, a 3 GiB limit, `-Xmx2g` and HPA on CPU: about 4 requests per second per pod for 5 MB PDFs, and at 8 to 16 workers on 20 MB PDFs the heap reaches its cap. It is a single-machine measurement with a near-zero PKI latency; Platform applies the sizing after the DEV load run.
+**Sizing (partly applied).** Applied: 4 slots and a 20 MiB limit are the defaults and the chart's values, and startup fails if the worst case does not fit the heap. Not applied (waiting for the DEV load run): the proposed 2 CPU / 2 GiB requests (the chart asks 500m / 2560Mi, limit 3 GiB, no CPU limit). The local baseline ([`docs/loadtest/baseline.md`](docs/loadtest/baseline.md)) supports `AUGMENTER_MAX_CONCURRENT=4`, requests 2 CPU and 2 GiB, a 3 GiB limit, `-Xmx2g` and HPA on CPU: about 4 requests per second per pod for 5 MB PDFs, and at 8 to 16 workers on 20 MB PDFs the heap reaches its cap. It is a single-machine measurement with a near-zero PKI latency; Platform applies the sizing after the DEV load run.
 
 ### Tracing and logs
 
@@ -332,7 +332,7 @@ Three conformance checks block CI: `scripts/conformance-metrics.sh` (`metricslin
 
 ## Deployment
 
-The Helm chart is `deploy/helm/platform-pades-augmenter`: Deployment, Service, ServiceAccount, PodDisruptionBudget, HPA, NetworkPolicy, ServiceMonitor, PrometheusRule and the Istio resources (`PeerAuthentication`, `AuthorizationPolicy`, `Sidecar`, `DestinationRule`, `ServiceEntry`). Every environment-specific value is in `values.yaml` or `values-<env>.yaml` (`dev`, `staging`, `prod`); required values fail the render. `deploy/monitoring/` holds the flat alert rules, the SLO recording and burn-rate rules, the prometheus-adapter rule for the HPA's in-flight metric and a Grafana dashboard.
+The Helm chart is `deploy/helm/platform-pades-augmenter`: Deployment, Service, ServiceAccount, PodDisruptionBudget, HPA, NetworkPolicy, ServiceMonitor, PrometheusRule and the Istio resources (`PeerAuthentication`, `AuthorizationPolicy`, `Sidecar`, `DestinationRule`, `ServiceEntry`). Every environment-specific value is in `values.yaml` or `values-<env>.yaml` (`dev`, `staging`, `prod`); required values fail the render. `deploy/monitoring/` holds the alert, SLO and adapter rules and the dashboard; `scripts/chart-check.sh` asserts the rendered mesh, network and pod rules. `deploy/monitoring/` holds the flat alert rules, the SLO recording and burn-rate rules, the prometheus-adapter rule for the HPA's in-flight metric and a Grafana dashboard.
 
 | Value | Purpose |
 |---|---|

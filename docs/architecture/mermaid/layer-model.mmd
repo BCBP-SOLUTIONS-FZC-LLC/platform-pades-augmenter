@@ -1,15 +1,15 @@
 graph TD
     subgraph edge["Edge  -  api/  and  limits/"]
         controller["api<br/>ExtendController · ErrorBody · ManagementEndpoints · ScrapeEndpoint"]
-        limits["limits<br/>ConcurrencyGate · BodyReader (hard byte cap) · ReadinessGate"]
+        limits["limits<br/>ConcurrencyGate · BodyReader (hard byte cap, read deadline) · ReadinessGate · RequestBudget"]
     end
 
     subgraph flow["Extension flow  -  extend/"]
-        service["extend<br/>ExtendService (deadline, one worker per request) · ShapeChecker · SelfCheck · ExtendException"]
+        service["extend<br/>ExtendService (one deadline, bounded worker pool) · ShapeChecker (shape, PKIX chain) · Shape · SelfCheck · ExtendException"]
     end
 
     subgraph dss["EU DSS wiring  -  dss/"]
-        extender["dss<br/>DssExtender · DssServiceFactory · RecordingSources<br/>EvidenceRecorder (decides revoked and stale) · CapturingAlert · RequestContext"]
+        extender["dss<br/>DssExtender · Extender · DssServiceFactory · RecordingSources<br/>EvidenceRecorder (decides revoked and stale; leaf needs OCSP) · CertKey · CapturingAlert · RequestContext"]
         eudss[["EU DSS 6.5.1 (unmodified JARs)<br/>PAdESService · CommonCertificateVerifier"]]
     end
 
@@ -30,9 +30,11 @@ graph TD
     controller --> signals
     service --> extender
     service --> signals
+    service --> limits
     extender --> eudss
     eudss --> loader
     loader --> signals
+    loader --> limits
     signals --> limits
     settings --> controller
     settings --> service

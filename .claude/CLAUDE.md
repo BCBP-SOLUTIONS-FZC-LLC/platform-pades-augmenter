@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 It is a **deployed service** (distroless image, Helm chart, Istio), called by `platform-sealing` inside the Tender Service. It holds **no key**, signs nothing, timestamps nothing and stores nothing. The input PDFs are **tender documents** (customer content).
 
-The design is [`docs/lld/platform-pades-augmenter-lld.md`](../docs/lld/platform-pades-augmenter-lld.md) (rev 0.8, partly applied) and the build rules are [`docs/lld/platform-pades-augmenter-implementation-prompt.md`](../docs/lld/platform-pades-augmenter-implementation-prompt.md). The contract owner is `../platform-sealing` (its LLD §1.10 and §7.5 win on any disagreement). Where the code differs from the LLD, `docs/delta/lld-delta-report.md` (D1 to D18) says how. See [`ARCHITECTURE.md`](../ARCHITECTURE.md) for diagrams and invariant tables.
+The design is [`docs/lld/platform-pades-augmenter-lld.md`](../docs/lld/platform-pades-augmenter-lld.md) (rev 0.8, partly applied) and the build rules are [`docs/lld/platform-pades-augmenter-implementation-prompt.md`](../docs/lld/platform-pades-augmenter-implementation-prompt.md). The contract owner is `../platform-sealing` (its LLD §1.10 and §7.5 win on any disagreement). Where the code differs from the LLD, `docs/delta/lld-delta-report.md` (D1 to D27) says how. See [`ARCHITECTURE.md`](../ARCHITECTURE.md) for diagrams and invariant tables.
 
 ## Standing Rules
 
@@ -56,25 +56,25 @@ scripts/compose-up.sh && scripts/make-bt.sh   # local stack and a real extension
 ```
 src/main/java/ae/bcbpsolutions/platform/augmenter/
   api/             ExtendController, ErrorBody, ManagementEndpoints, ScrapeEndpoint   (HTTP edge)
-  extend/          ExtendService (deadline, worker, span), ShapeChecker, SelfCheck, ExtendException
-  dss/             DssServiceFactory, DssExtender, EvidenceRecorder, RecordingSources, CapturingAlert, RequestContext
+  extend/          ExtendService (one deadline, bounded worker pool, span), ShapeChecker (shape + PKIX chain), Shape, SelfCheck, ExtendException
+  dss/             DssServiceFactory, DssExtender, Extender, EvidenceRecorder, CertKey, RecordingSources, CapturingAlert, RequestContext
   pki/             AllowlistDataLoader, CrlCache, PkiHttp, PkiReason      (the ONLY network code)
-  limits/          ConcurrencyGate, BodyReader, ReadinessGate
+  limits/          ConcurrencyGate, BodyReader, ReadinessGate, RequestBudget
   config/          Settings, SettingsLoader (fail fast), AugmenterConfiguration (composition root)
   observability/   AugmentMetrics, PkiMetrics, Spans, Buckets, HttpMetricsFilter, IdentityLogFields
 ```
 
-`ArchitectureTest` is the source of truth for who may import whom (the allowed edges are the ones the code has today; there are known cycles); `ARCHITECTURE.md` and `docs/architecture/mermaid/package-dependencies.mmd` show the graph. A new edge changes all three together.
+`ArchitectureTest` is the source of truth for who may import whom (the allowed edges are the ones the code has today; there are known cycles); `ARCHITECTURE.md` and `docs/architecture/mermaid/package-dependencies.mmd` show the graph. A new edge changes all three together (`extend → limits` and `pki → limits` were added for `RequestBudget`).
 
 ### The request path
 
-`POST /v1/extend` → content type and `Content-Length` check → `ConcurrencyGate.tryAcquire` (wait `AUGMENTER_QUEUE_WAIT`) → bounded read → `ExtendService` (worker, deadline `AUGMENTER_REQUEST_DEADLINE`, span `augmenter.extend`) → `ShapeChecker` (parses, exactly one signature, B-T, no DSS) → `PAdESService.extendDocument(PAdES_BASELINE_LT)` with VRI on → DSS fetches OCSP and CRL through `AllowlistDataLoader` → `EvidenceRecorder` verdict (`revoked` per chain, `stale_evidence`: end-entity `producedAt < T − 60 s`) → `SelfCheck` (input is a byte prefix, one update) → `200`. Any failure returns no PDF.
+`POST /v1/extend` → content type and `Content-Length` check → `ConcurrencyGate.tryAcquire` (wait `AUGMENTER_QUEUE_WAIT`) → bounded read → `ExtendService` (bounded worker pool, one deadline `AUGMENTER_REQUEST_DEADLINE` for queue wait, upload and extension, span `augmenter.extend`) → `ShapeChecker` (parses, exactly one signature, B-T, no DSS, PKIX chain to the trust roots) → `PAdESService.extendDocument(PAdES_BASELINE_LT)` with VRI on → DSS fetches OCSP and CRL through `AllowlistDataLoader` → `EvidenceRecorder` verdict (`revoked` per chain, `stale_evidence`: end-entity `producedAt < T − 60 s`) → `SelfCheck` (input is a byte prefix, one update) → every end-entity has an OCSP token (else `stale_evidence`) → `200`. Any failure returns no PDF.
 
 ### API contract
 
 | `code` | HTTP | When |
 |---|---|---|
-| `bad_input` | 400, 413 | wrong type, unparseable, not one signature, no timestamp, DSS present, too large |
+| `bad_input` | 400, 413 | wrong type, unparseable, not one signature, no timestamp, DSS present, chain not to the Platform Root, body too slow, too large |
 | `revoked` | 422 | signer or TSA chain certificate revoked or `unknown`; body has `chain` |
 | `evidence_unavailable` | 503 | evidence missing, stale, refused, PKI unreachable, TLS failure, invalid response |
 | `unavailable` | 503, 500 | busy, shutting down, deadline, self-check failure, unexpected |
@@ -95,7 +95,7 @@ src/main/java/ae/bcbpsolutions/platform/augmenter/
 | `AUGMENTER_PKI_TIMEOUT` | 800ms read, 500ms connect, one retry |
 | `AUGMENTER_MAX_CRL_BYTES` / `AUGMENTER_CRL_CACHE_ENTRIES` | 10 MiB / 32 |
 | `AUGMENTER_PORT` / `AUGMENTER_MANAGEMENT_PORT` | 8080 / 9090 |
-| JVM flags (Dockerfile) | `-Xmx2g -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError -XX:-HeapDumpOnOutOfMemoryError -XX:-CreateCoredumpOnCrash` |
+| JVM flags (Dockerfile) | `-Xmx2g -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError -XX:-HeapDumpOnOutOfMemoryError -XX:-CreateCoredumpOnCrash -XX:+DisableAttachMechanism -XX:-UsePerfData -XX:ErrorFile=/dev/null` (and Tomcat `connection-timeout` 5s in `application.yaml`) |
 
 ## Key Environment Variables
 
@@ -112,7 +112,7 @@ Read once by `SettingsLoader`: `OBSERVABILITY_DOMAIN`, `APP_ENV` or `ENVIRONMENT
 | `architecture/` | `ArchitectureTest` (ArchUnit) |
 | `e2e/ImageE2ETest` | The built image, non-root, read-only root, `@Tag("e2e")`, profile `e2e` |
 
-`src/test/resources/testdata` holds the frozen evidence (a B-T input, the observed output, its PKI): **never hand-edit or "refresh" it to make a test pass**. Gate: JaCoCo **≥ 90 %** on `extend`, `dss`, `pki`, `api`; do not lower it. 82 tests at the last full run.
+`src/test/resources/testdata` holds the frozen evidence (a B-T input, the observed output, its PKI): **never hand-edit or "refresh" it to make a test pass**. Gate: JaCoCo **≥ 90 %** on `extend`, `dss`, `pki`, `api`; do not lower it. 96 tests at the last full run (11 of them the e2e suite).
 
 ## Current Status (2026-12-11)
 
@@ -130,7 +130,7 @@ The open items, each with an owner and a recommendation, are in [`docs/handover/
 4. **The VRI dictionary is on** (`setIncludeVRIDictionary(true)`; DSS defaults to false), as `platform-sealing` §7.5.2 requires.
 5. **The allowlisted loader is on the JDK `HttpClient`** (delta D4), no OpenBao token, no redirects, AIA fetching off, no OCSP cache.
 6. **Output is not byte-reproducible** (second `/ID`, `/Certs` order): never compare output hashes; the caller's checker accepts both.
-7. **The deadline abandons, it does not cancel** (delta D7, D8): the worker is interrupted best effort and the slot is released with the answer.
+7. **The deadline abandons, it does not cancel** (delta D7, D8, D19, D26): one deadline covers queue wait, upload and extension, and the PKI fetches read what is left; the worker is interrupted best effort and the slot is released with the answer, but the worker keeps its thread in a bounded pool (no queue), so zombies still count and a full pool is `busy`.
 8. **The self-check is a guard, not the acceptance test:** `platform-sealing` re-checks every output (SL-INV-13).
 9. **Spring Boot 4.2.0 and Debian 13** (delta D1, D2) close CVEs the earlier line carried.
 10. **`augmenter.extend` is a child span** because the agent owns the server span name; `OTEL_INSTRUMENTATION_OPENTELEMETRY_API_ENABLED=true` bridges the API.

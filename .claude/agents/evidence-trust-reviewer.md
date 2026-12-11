@@ -19,7 +19,8 @@ You are a security reviewer for **platform-pades-augmenter**, the service that e
 **Evidence policy (LLD §7.1, platform-sealing §7.5.1)**
 - OCSP for the signer leaf and the TSA leaf, **no OCSP cache**, `producedAt ≥ T − 60 s`; the Root CRL for the intermediates; no fallback from OCSP to CRL for a leaf.
 - `revoked` (per chain, `signer` or `tsa`) and `stale_evidence` come from `EvidenceRecorder` statuses, not from the DSS alerts (stock DSS misses a revoked TSA leaf and stale OCSP). An OCSP status other than good, or a CRL entry, for a chain certificate is `revoked`. The two DSS freshness alerts stay silent.
-- Only chains to the Platform Root are extended; `setCheckRevocationForUntrustedChains(false)`; AIA fetching stays off.
+- Only chains to the Platform Root are extended: `ShapeChecker` builds a PKIX path from every end-entity certificate to the trust roots (untrusted is `bad_input`, D22); `setCheckRevocationForUntrustedChains(false)`; AIA fetching stays off.
+- Every end-entity certificate needs an OCSP token; a CRL-only leaf is refused as `stale_evidence` (D20). CRL entries match by issuer and serial (`CertKey`).
 - An unreachable PKI is `evidence_unavailable`, never `revoked`; a revoked certificate is never an outage (FAIL-4).
 
 **Egress**

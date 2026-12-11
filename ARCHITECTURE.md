@@ -4,7 +4,7 @@ This document describes the internal structure, dependency rules and runtime flo
 
 `platform-pades-augmenter` is a **stateless Java 21 service** (Spring Boot 4.2.0, EU DSS 6.5.1, distroless image, 1.0.0-SNAPSHOT, heading for v1.0.0) that takes a PDF which `platform-sealing` has already signed and timestamped at **PAdES-B-T** and returns it extended to **PAdES-B-LT**: one incremental update that adds a Document Security Store (DSS) with the certificates and the OCSP and CRL evidence a verifier needs offline. It exposes one business endpoint, `POST /v1/extend`, plus health, readiness and metrics on a separate management port. It is a deployed service (unlike `platform-sealing`, which is a library): Platform runs it behind an Istio sidecar, and the only caller today is `platform-sealing` inside the Tender Service.
 
-The design is `docs/lld/platform-pades-augmenter-lld.md` (rev 0.8, partly applied). The contract it serves is `platform-sealing` §1.10 and §7.5 (the sealing LLD wins where the two disagree). Where code and LLD differ, the difference is listed in `docs/delta/lld-delta-report.md` (D1 to D18); once code lands, code and tests win. Diagrams come from `docs/architecture/mermaid/*.mmd` and are embedded byte for byte; `scripts/docs-check.sh` (run in the quality gate) fails on drift.
+The design is `docs/lld/platform-pades-augmenter-lld.md` (rev 0.8, partly applied). The contract it serves is `platform-sealing` §1.10 and §7.5 (the sealing LLD wins where the two disagree). Where code and LLD differ, the difference is listed in `docs/delta/lld-delta-report.md` (D1 to D27); once code lands, code and tests win. Diagrams come from `docs/architecture/mermaid/*.mmd` and are embedded byte for byte; `scripts/docs-check.sh` (run in the quality gate) fails on drift.
 
 **Does not own:** any key material or signing (`platform-sealing` signs; this service holds no private key and cannot sign, AUG-P1); timestamps (no TSA egress; a request that would need one fails as a defect); acceptance of the output (`platform-sealing` re-checks every byte, SL-INV-13: this service is not a trust anchor); tenants, tenders or any business data; persistence of any kind (no database, object store, document cache or temp file); the PKI itself (OpenBao PKI, run by Platform); the OCSP and CRL endpoints; B-LTA, re-extension of an already extended PDF, and any endpoint beyond `POST /v1/extend` and the management endpoints (out of scope by design); caller authentication (Istio mTLS and `AuthorizationPolicy`, §10.4 of the LLD); the metric and log standards themselves (`platform-gincommon` and Observability governance).
 
@@ -19,7 +19,7 @@ The design is `docs/lld/platform-pades-augmenter-lld.md` (rev 0.8, partly applie
 | Error mapping by `code` (`revoked`, `evidence_unavailable`, `bad_input`, `unavailable`) | Implemented |
 | Limits: concurrency gate, byte caps, request deadline, readiness gate and drain | Implemented |
 | Observability: Standard bucket presets, `platform_*` metrics, JSON logs with the Standard's field names, spans `augmenter.extend`, `augmenter.ocsp`, `augmenter.crl` | Implemented. The `platform_pades_augment_*` metrics are **proposed** until governance ratifies them |
-| Image (distroless, non-root, read-only root, no dumps) and Helm chart with Istio objects, NetworkPolicy, HPA, PDB, ServiceMonitor | Implemented. Only part of the chart has been schema-validated; nothing is deployed yet |
+| Image (distroless, non-root, read-only root, no dumps) and Helm chart with Istio objects, NetworkPolicy, HPA, PDB, ServiceAccount, ServiceMonitor, PrometheusRule and `deploy/monitoring/` (alerts, SLO rules, adapter rule, dashboard); `scripts/chart-check.sh` asserts the rendered rules | Implemented. Only part of the chart has been schema-validated; nothing is deployed yet |
 | Contract tests against `platform-sealing`'s fixtures, frozen evidence, DSS validator interop, fuzz, load baseline, e2e on the built image | Implemented. The load baseline is local only; the DEV run waits for deployment |
 | CI: tests, coverage, static analysis, licence, OWASP, Trivy, SBOM, conformance, e2e, release | Written (mirrors `platform-sealing`); **has not run on GitHub yet**. OWASP needs the `NVD_API_KEY` secret |
 | EU DSS licence position (LGPL-2.1, used unmodified as separate JARs) | **Closed (AUG-OQ-1): approved by Legal** (reported 2026-12-11); `THIRD-PARTY-NOTICES.md` carries the LGPL-2.1 text; the written reference is still to be recorded there |
@@ -37,15 +37,15 @@ The service is organised so that the code that touches the network is one packag
 graph TD
     subgraph edge["Edge  -  api/  and  limits/"]
         controller["api<br/>ExtendController · ErrorBody · ManagementEndpoints · ScrapeEndpoint"]
-        limits["limits<br/>ConcurrencyGate · BodyReader (hard byte cap) · ReadinessGate"]
+        limits["limits<br/>ConcurrencyGate · BodyReader (hard byte cap, read deadline) · ReadinessGate · RequestBudget"]
     end
 
     subgraph flow["Extension flow  -  extend/"]
-        service["extend<br/>ExtendService (deadline, one worker per request) · ShapeChecker · SelfCheck · ExtendException"]
+        service["extend<br/>ExtendService (one deadline, bounded worker pool) · ShapeChecker (shape, PKIX chain) · Shape · SelfCheck · ExtendException"]
     end
 
     subgraph dss["EU DSS wiring  -  dss/"]
-        extender["dss<br/>DssExtender · DssServiceFactory · RecordingSources<br/>EvidenceRecorder (decides revoked and stale) · CapturingAlert · RequestContext"]
+        extender["dss<br/>DssExtender · Extender · DssServiceFactory · RecordingSources<br/>EvidenceRecorder (decides revoked and stale; leaf needs OCSP) · CertKey · CapturingAlert · RequestContext"]
         eudss[["EU DSS 6.5.1 (unmodified JARs)<br/>PAdESService · CommonCertificateVerifier"]]
     end
 
@@ -66,9 +66,11 @@ graph TD
     controller --> signals
     service --> extender
     service --> signals
+    service --> limits
     extender --> eudss
     eudss --> loader
     loader --> signals
+    loader --> limits
     signals --> limits
     settings --> controller
     settings --> service
@@ -171,9 +173,9 @@ sequenceDiagram
         C-->>L: 503 unavailable (busy)
     end
     C->>C: read body with a hard cap, in memory
-    C->>S: extend(pdf)
-    S->>S: start span augmenter.extend, run on a worker with the deadline
-    S->>D: shape check: parses, one signature, B-T, no DSS
+    C->>S: extend(pdf, what is left of the deadline)
+    S->>S: start span augmenter.extend, run on a bounded worker pool (no free thread: 503 busy)
+    S->>D: shape check: parses, one signature, B-T, no DSS, every leaf chains to the Platform Root (PKIX)
     alt shape refused
         S-->>L: 400 bad_input (reason)
     end
@@ -194,6 +196,10 @@ sequenceDiagram
     alt self-check fails
         S-->>L: 500 unavailable (defect, error log, sizes only)
     end
+    S->>R: every leaf has an OCSP token (a CRL-only leaf is stale_evidence)
+    alt leaf without OCSP
+        S-->>L: 503 evidence_unavailable
+    end
     S-->>C: output bytes
     C-->>L: 200 application/pdf (B-LT)
     C->>G: release slot, drop references
@@ -201,14 +207,14 @@ sequenceDiagram
 
 Notes that the diagram cannot carry:
 
-- **The deadline abandons, it does not cancel.** `AUGMENTER_REQUEST_DEADLINE` (default 2.5 s, validated below the caller's 3 s budget) ends the wait and answers `503 unavailable`, `reason="internal"` (delta D7). On the deadline the worker is interrupted (`Future.cancel(true)`), which EU DSS and PDFBox may not honour at once, and the slot is released when the answer is sent, so an abandoned worker can briefly outlive its slot. A client disconnect does not cancel the work at all (delta D8); it is bounded only by the same deadline.
+- **The deadline abandons, it does not cancel.** `AUGMENTER_REQUEST_DEADLINE` (default 2.5 s, validated below the caller's 3 s budget) ends the wait and answers `503 unavailable`, `reason="internal"` (delta D7). On the deadline the worker is interrupted (`Future.cancel(true)`), which EU DSS and PDFBox may not honour at once, and the slot is released when the answer is sent. The worker pool is a `ThreadPoolExecutor(n, n)` on a `SynchronousQueue` with `n = AUGMENTER_MAX_CONCURRENT` (delta D19): an abandoned worker keeps its thread and so still counts against the limit, and a request that finds no free thread is `503 busy`. The deadline is one budget for the queue wait, the upload and the extension (the worker gets what is left, `ExtendService.extend(pdf, budget)`), and the PKI fetches read the same budget (`limits/RequestBudget`, delta D26): no PKI attempt starts with under 50 ms left and none runs past it. A client disconnect does not cancel the work at all (delta D8); it is bounded only by the same deadline.
 - **`T` is the signature timestamp's `genTime`.** It is the reference for the leaf OCSP freshness rule `producedAt ≥ T − 60 s` (the 60 s covers responders that truncate to the minute).
 - **The signature is never re-validated by this service.** It only checks shape (§5 step 3) and evidence. Whether the signature is good is the caller's check.
 - **Re-extension is refused.** A PDF that already has a DSS is `bad_input` / `dss_present`.
 
 ### Deciding `revoked` and `stale_evidence` (LLD §8.2)
 
-Stock EU DSS 6.5.1 misses a revoked or `unknown` TSA leaf and stale OCSP, and reports a revoked intermediate only as "missing" for the leaf. So the service does not rely on DSS's alerts for those decisions (delta D5). **A request-scoped `EvidenceRecorder`** wraps the OCSP and CRL sources and records each certificate's OCSP status and `producedAt` and every serial a CRL lists. The shape check records the two chains (`signer`: the CMS certificates; `tsa`: the timestamp-token certificates not already there). After the DSS call, on success and on failure, the verdict is taken in this order: (1) any OCSP status other than `good`, or a CRL entry, for a certificate of a chain is `revoked` for that chain; (2) an end-entity `producedAt < T − 60 s` is `evidence_unavailable` / `stale_evidence`; (3) only then the DSS alert is mapped. The two DSS freshness alerts are silent, because the Root CRL's `thisUpdate` always precedes the signature and throwing would fail every extension (SL-R-1 finding D).
+Stock EU DSS 6.5.1 misses a revoked or `unknown` TSA leaf and stale OCSP, and reports a revoked intermediate only as "missing" for the leaf. So the service does not rely on DSS's alerts for those decisions (delta D5). **A request-scoped `EvidenceRecorder`** wraps the OCSP and CRL sources and records each certificate's OCSP status and `producedAt` and every issuer-and-serial (`CertKey`) a CRL lists. The shape check records the two chains (`signer`: the CMS certificates; `tsa`: the timestamp-token certificates not already there). After the DSS call, on success and on failure, the verdict is taken in this order: (1) any OCSP status other than `good`, or a CRL entry, for a certificate of a chain is `revoked` for that chain; (2) an end-entity `producedAt < T − 60 s` is `evidence_unavailable` / `stale_evidence`; (3) only then the DSS alert is mapped. On success, after the self-check, every end-entity certificate must also have an OCSP token: a leaf covered only by a CRL is refused as `stale_evidence` (delta D20). The two DSS freshness alerts are silent, because the Root CRL's `thisUpdate` always precedes the signature and throwing would fail every extension (SL-R-1 finding D).
 
 > Source: [`docs/architecture/mermaid/error-mapping.mmd`](docs/architecture/mermaid/error-mapping.mmd)
 
@@ -219,11 +225,11 @@ flowchart TD
     admit -- "over limit" --> bad413["413 bad_input<br/>reason too_large"]
     admit -- "no slot" --> busy["503 unavailable<br/>reason busy"]
     admit -- ok --> shape{shape check}
-    shape -- "unparseable, not exactly one signature,<br/>no timestamp, DSS present" --> bad400
+    shape -- "unparseable, not exactly one signature,<br/>no timestamp, DSS present,<br/>chain not to the Platform Root" --> bad400
     shape -- ok --> ext[extendDocument]
     ext --> verdict{evidence recorder}
     verdict -- "OCSP not good, or serial on a CRL,<br/>for a chain certificate" --> revoked["422 revoked<br/>chain signer or tsa"]
-    verdict -- "leaf producedAt before T minus 60 s" --> stale["503 evidence_unavailable<br/>reason stale_evidence"]
+    verdict -- "leaf producedAt before T minus 60 s,<br/>or a leaf with no OCSP token" --> stale["503 evidence_unavailable<br/>reason stale_evidence"]
     verdict -- "DSS alert: missing evidence, URL refused,<br/>PKI unreachable, TLS, invalid response" --> evid["503 evidence_unavailable"]
     verdict -- "invalid timestamp alert" --> bad400
     verdict -- "deadline, unexpected exception,<br/>a TSP call" --> internal["500 or 503 unavailable<br/>reason internal"]
@@ -299,7 +305,7 @@ Rules that hold everywhere:
 - **Out of memory is fatal.** `-XX:+ExitOnOutOfMemoryError`: the pod restarts rather than answering from a damaged JVM. The controller rethrows `OutOfMemoryError` for that reason.
 - **Configuration errors name the setting, never its value**, and stop startup (`ConfigException`).
 
-**Startup validation (CFG-1).** Required variables are present; the trust roots, intermediates and `AUGMENTER_PKI_CA_FILE` parse and each holds at least one certificate; the roots file holds only self-signed CA certificates and the intermediates file none; every URL prefix is an absolute `http` or `https` prefix; `AUGMENTER_REQUEST_DEADLINE` is positive and below 3 s; identity (`domain`, `service`, `environment`) is present.
+**Startup validation (CFG-1).** Required variables are present; the trust roots, intermediates and `AUGMENTER_PKI_CA_FILE` parse and each holds at least one certificate; the roots file holds only self-signed CA certificates and the intermediates file none; every URL prefix is an absolute `https` prefix (plain `http` only with `AUGMENTER_PKI_ALLOW_PLAIN_HTTP=true`, for local stacks and tests; delta D27); `AUGMENTER_MAX_PDF_BYTES` is at most 1 GiB and `max PDF × 5 × AUGMENTER_MAX_CONCURRENT` plus the CRL cache fits the JVM heap (delta D23); `AUGMENTER_REQUEST_DEADLINE` is positive and below 3 s; identity (`domain`, `service`, `environment`) is present.
 
 ---
 
@@ -310,8 +316,8 @@ Rules that hold everywhere:
 | Bound | Where | Effect when reached |
 |---|---|---|
 | `AUGMENTER_MAX_PDF_BYTES` (default and chart 20 MiB) | `Content-Length` check, then `BodyReader` with a hard cap even when the header lies | `413 bad_input`, before any parsing |
-| `AUGMENTER_MAX_CONCURRENT` (default 8; proposal 4) | `ConcurrencyGate`, a semaphore | no slot within `AUGMENTER_QUEUE_WAIT` (200 ms): `503 unavailable`, `busy` |
-| `AUGMENTER_REQUEST_DEADLINE` (2.5 s) | the worker in `ExtendService` | `503 unavailable`, `internal`; the worker is interrupted and the slot is released with the answer |
+| `AUGMENTER_MAX_CONCURRENT` (default 4) | `ConcurrencyGate`, a semaphore, and a worker pool of the same size with no queue | no slot within `AUGMENTER_QUEUE_WAIT` (200 ms), or no free worker thread: `503 unavailable`, `busy` |
+| `AUGMENTER_REQUEST_DEADLINE` (2.5 s) | queue wait, upload and the worker in `ExtendService` together; the PKI fetches share what is left | `503 unavailable`, `internal` (or `evidence_unavailable` when the PKI budget ran out first); the worker is interrupted and the slot is released with the answer, but its thread stays counted |
 | `AUGMENTER_PKI_TIMEOUT` (800 ms read, 500 ms connect) | one PKI call | one retry on a connection error or 5xx, then `evidence_unavailable` |
 | `AUGMENTER_MAX_CRL_BYTES` (10 MiB), OCSP 64 KiB | the data loader's response cap | the response is refused: `pki_invalid_response` |
 | `AUGMENTER_CRL_CACHE_ENTRIES` (32) | `CrlCache` | the entry that expires first is evicted (expired ones are dropped first); a guard, not a tuning knob |
@@ -350,7 +356,7 @@ Three conformance checks block CI (LLD §12.6): `metricslint` on the scraped `/m
 | `PAdESService`, certificate verifier, trusted and adjunct certificate sources | one instance per process, built at startup, not mutated per request | none; thread safety of the pinned release is AUG-OQ-4 |
 | `EvidenceRecorder`, `RequestContext` | **request-scoped**: created per request, never shared, so one request's evidence cannot leak into another | allocation per request |
 | `CrlCache` | concurrent map with one lock per URL, so concurrent misses for one URL collapse into one fetch; bounded; entries live until `nextUpdate` minus the safety margin | one lookup per request |
-| Worker executor in `ExtendService` | bounded by the gate (a request holds a slot for its whole life) | one hand-off per request |
+| Worker executor in `ExtendService` | bounded on its own: `n` threads, no queue, so an abandoned worker keeps counting against the limit | one hand-off per request |
 | Metrics | Micrometer meters, concurrency-safe | atomic add per observation |
 | `ReadinessGate` | a volatile flag | none |
 
@@ -412,7 +418,7 @@ The B-T PDFs this service receives are tender documents. One service briefly hol
 | Invariant | Where enforced |
 |---|---|
 | The signed revision is untouched | `SelfCheck`: output starts with the exact input bytes and one new `startxref` / `%%EOF` follows |
-| Only certificate chains to the Platform Root are extended | the trusted source holds only the Root; `setCheckRevocationForUntrustedChains(false)` |
+| Only certificate chains to the Platform Root are extended | `ShapeChecker` builds a PKIX path from every end-entity certificate to the roots (an untrusted chain is `400 bad_input`, delta D22); the trusted source holds only the Root; `setCheckRevocationForUntrustedChains(false)` |
 | Network access only to allowlisted PKI URLs | `AllowlistDataLoader` checks scheme, host and path prefix; AIA fetching is off; egress NetworkPolicy and Istio `Sidecar` `REGISTRY_ONLY` back it |
 | PKI TLS is pinned to one CA | `AUGMENTER_PKI_CA_FILE` only; the system trust store is never used for these calls (`TlsIntegrationTest`) |
 | No OCSP cache | no cache is wired to the OCSP source |
@@ -432,7 +438,7 @@ The B-T PDFs this service receives are tender documents. One service briefly hol
 
 | Artefact | Built by | Consumed by |
 |---|---|---|
-| Container image `platform-pades-augmenter` | `Dockerfile` (distroless Java 21, Debian 13, non-root, read-only root, flags for no dumps); scanned by Trivy in `validate-image.yml` | Platform's Deployment |
+| Container image `platform-pades-augmenter` | `Dockerfile` (distroless Java 21, Debian 13, both base images pinned by digest, non-root, read-only root, flags for no dumps and no attach mechanism); scanned by Trivy in `validate-image.yml` | Platform's Deployment |
 | Helm chart `deploy/helm/platform-pades-augmenter` | in the repository; linted and schema-validated in `validate-quality.yml` | Platform (DEV, UAT, PROD value files) |
 | CycloneDX SBOMs (Maven, image) | `validate-test.yml`, `validate-image.yml` | attached to the GitHub Release |
 | GitHub Release with the CHANGELOG notes | `release.yml` (`publish`) | humans |
@@ -470,7 +476,7 @@ graph LR
     pod -- "spans" --> otel
 ```
 
-At least two replicas in UAT and PROD (one in DEV), spread across zones; `PodDisruptionBudget` `minAvailable: 1`; HPA on CPU; probes `/healthz`, `/readyz` and a 60 s startup probe; 30 s termination grace. Resource sizing is a **proposal** pending the DEV load run (`AUGMENTER_MAX_CONCURRENT=4`, requests 2 CPU and 2 GiB, limit 3 GiB, `-Xmx2g`); LLD §14.1 says no CPU limit, while the proposal lists a 2 CPU limit, and Platform settles which (delta report B).
+At least two replicas in UAT and PROD (one in DEV), spread across zones; `PodDisruptionBudget` `minAvailable: 1`; HPA on CPU; probes `/healthz`, `/readyz` and a 60 s startup probe; 30 s termination grace. Resource sizing is partly applied: 4 slots and 20 MiB are deployed, with requests 500m / 2560Mi, limit 3 GiB, `-Xmx2g` and no CPU limit; the proposed 2 CPU / 2 GiB requests wait for the DEV load run; LLD §14.1 says no CPU limit, while the proposal lists a 2 CPU limit, and Platform settles which (delta report B).
 
 ### Versioning
 

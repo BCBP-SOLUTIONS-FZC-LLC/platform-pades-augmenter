@@ -4,11 +4,11 @@ flowchart TD
     admit -- "over limit" --> bad413["413 bad_input<br/>reason too_large"]
     admit -- "no slot" --> busy["503 unavailable<br/>reason busy"]
     admit -- ok --> shape{shape check}
-    shape -- "unparseable, not exactly one signature,<br/>no timestamp, DSS present" --> bad400
+    shape -- "unparseable, not exactly one signature,<br/>no timestamp, DSS present,<br/>chain not to the Platform Root" --> bad400
     shape -- ok --> ext[extendDocument]
     ext --> verdict{evidence recorder}
     verdict -- "OCSP not good, or serial on a CRL,<br/>for a chain certificate" --> revoked["422 revoked<br/>chain signer or tsa"]
-    verdict -- "leaf producedAt before T minus 60 s" --> stale["503 evidence_unavailable<br/>reason stale_evidence"]
+    verdict -- "leaf producedAt before T minus 60 s,<br/>or a leaf with no OCSP token" --> stale["503 evidence_unavailable<br/>reason stale_evidence"]
     verdict -- "DSS alert: missing evidence, URL refused,<br/>PKI unreachable, TLS, invalid response" --> evid["503 evidence_unavailable"]
     verdict -- "invalid timestamp alert" --> bad400
     verdict -- "deadline, unexpected exception,<br/>a TSP call" --> internal["500 or 503 unavailable<br/>reason internal"]
