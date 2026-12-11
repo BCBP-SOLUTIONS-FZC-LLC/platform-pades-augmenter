@@ -46,6 +46,6 @@ EXPOSE 8080 9090
 # -Djava.io.tmpdir points at a size-limited in-memory emptyDir mounted by the Deployment.
 ENTRYPOINT ["java", \
   "-Xmx2g", "-XX:+UseG1GC", \
-  "-XX:+ExitOnOutOfMemoryError", "-XX:-HeapDumpOnOutOfMemoryError", \
+  "-XX:+ExitOnOutOfMemoryError", "-XX:-HeapDumpOnOutOfMemoryError", "-XX:-CreateCoredumpOnCrash", \
   "-Djava.io.tmpdir=/tmp", \
   "-jar", "platform-pades-augmenter.jar"]
