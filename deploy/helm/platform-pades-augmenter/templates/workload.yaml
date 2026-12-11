@@ -47,6 +47,7 @@ spec:
             - { name: AUGMENTER_TRUST_INTERMEDIATES_FILE, value: /etc/augmenter/intermediates/intermediates.pem }
             - { name: AUGMENTER_PKI_CA_FILE, value: /etc/augmenter/pki-ca/ca.pem }
             - { name: AUGMENTER_PKI_URL_PREFIXES, value: {{ join "," (required "config.pkiUrlPrefixes is required" .Values.config.pkiUrlPrefixes) | quote }} }
+            - { name: AUGMENTER_MAX_PDF_BYTES, value: {{ .Values.config.maxPdfBytes | int64 | quote }} }
             - { name: AUGMENTER_MAX_CONCURRENT, value: {{ .Values.config.maxConcurrent | quote }} }
             - { name: AUGMENTER_REQUEST_DEADLINE, value: {{ .Values.config.requestDeadline | quote }} }
           startupProbe:

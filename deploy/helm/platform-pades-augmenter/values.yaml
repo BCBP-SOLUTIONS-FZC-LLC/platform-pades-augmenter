@@ -21,6 +21,7 @@ config:                     # LLD 13
   pkiCaConfigMap: ""                # required: OpenBao server CA, key ca.pem (same source as platform-sealing OPENBAO_CA_FILE)
   pkiUrlPrefixes: []                # required: list of OpenBao PKI URL prefixes
   maxConcurrent: 8
+  maxPdfBytes: 20971520             # 20 MiB; the service default is 64 MiB (LLD 4.1). Raise deliberately; keep platform-sealing's SEALING_MAX_PDF_BYTES equal
   requestDeadline: 2500ms
 
 resources:
