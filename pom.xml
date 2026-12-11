@@ -154,6 +154,14 @@
       <scope>test</scope>
     </dependency>
 
+    <!-- Test only (approved). ArchUnit pins the package layering of ARCHITECTURE.md; the core artifact, called from plain JUnit tests. Apache-2.0. -->
+    <dependency>
+      <groupId>com.tngtech.archunit</groupId>
+      <artifactId>archunit</artifactId>
+      <version>1.5.1</version>
+      <scope>test</scope>
+    </dependency>
+
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-test</artifactId>

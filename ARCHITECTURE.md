@@ -81,7 +81,7 @@ graph TD
 
 **Thin wrapper (AUG-P5).** EU DSS does the PAdES work. The service adds the API, the evidence policy, the checks and the operational surface, and **must not add, remove or change any object beyond what EU DSS writes** at the pinned release (LLD §7.2). EU DSS is consumed unmodified, as separate JARs through the `dss-bom` (AUG-OQ-1).
 
-**Layering is a convention, not yet a build rule.** Unlike `platform-sealing` (`go-arch-lint`), nothing fails the build if a package imports another. The graph below is what the code does today; it has two small cycles (`observability` and `pki`; `observability` and `dss`) that come from metrics being fed by the data loader and recorder. An ArchUnit test would pin it: see the open items at the end.
+**Layering is a build rule.** `ArchitectureTest` (ArchUnit, test scope) fails the build if a package imports another module package that the graph below does not allow, if a new package appears without a row in the test, if anything outside `pki/` uses an HTTP client, socket or `URLConnection`, if any code calls a `createTemp*` method or writes to `System.out` or `System.err`, or if java.util.logging or commons-logging is used. The allowed edges are the ones the code has today. The graph has cycles (`observability` with `pki` and `dss`, which come from metrics being fed by the data loader and recorder; `config` with `dss` and `pki`, because `config` is the composition root); they are pinned, not allowed to grow. Unlike `platform-sealing` (`go-arch-lint`) the rule set is smaller: it does not yet forbid the cycles.
 
 ---
 
@@ -478,6 +478,7 @@ SemVer for the image and the API. `/v1/extend` is stable from `v1.0.0`; a change
 
 ## Testing strategy
 
+- **Architecture** (`ArchitectureTest`). The package graph, the network, temp-file and logging rules above.
 - **Unit and component** (`src/test/java`, no Docker). The shape checker, self-check, evidence recorder, `ExtendService` (deadline, verdict mapping), `ExtendController` (admission, statuses, logs), `SettingsLoader` (every fail-fast rule), `ConcurrencyGate`, `BodyReader`, `CrlCache`, the allowlisted loader, metrics and log conformance (`MetricsContractTest`, `LogConformanceTest`), and no content in logs (`NoContentLoggingTest`).
 - **Integration** (in-JVM). A test PKI (`PkiServer`, `TestPki`) serves OCSP and CRL over TLS to the real DSS stack; `TlsIntegrationTest` covers the pinned CA, `BtFactory` builds B-T inputs.
 - **Contract** with `platform-sealing`. `FrozenEvidenceTest` against observed EU DSS output (everything except the second `/ID` and the `/Certs` order), `EuDssValidatorInteropTest` (the output is read by the EU DSS validator as PAdES-B-LT), and `platform-sealing`'s own unit and e2e suites run against this service.
@@ -519,5 +520,5 @@ The coverage gate is **JaCoCo ≥ 90 % on `extend`, `dss`, `pki` and `api`**, bo
 | Production sizing: Tender's peak rate and PDF size distribution; the DEV load run; CPU limit versus none | Tender, Platform |
 | Domain vocabulary value (recommended `documents`); log-field contract (`ts` ISO-8601 versus epoch) | Observability governance, `platform-gincommon` |
 | Finish LLD rev 0.8 (§6.1, §6.3, §7.1, §7.2) and fold in the delta report | LLD owner |
-| Pin the package layering with an ArchUnit test (see **Layer model**) | this repository |
+| Break the `observability` / `pki` / `dss` cycles (for example a metrics port owned by the consumers), then forbid cycles in `ArchitectureTest` | this repository |
 | What evidence form (OCSP or CRL) production's intermediates produce | Platform |
