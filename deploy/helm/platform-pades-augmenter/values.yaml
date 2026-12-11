@@ -52,3 +52,14 @@ otel:
 istio:
   enabled: true
   terminationDrainDuration: 30s
+
+serviceAccount:
+  create: true
+  annotations: {}
+
+podDisruptionBudget:
+  minAvailable: 1           # with replicas 2; raise to 2 if minReplicas becomes 3 or more
+
+prometheusRule:         # PrometheusRule (deploy/monitoring/app-alerts.yml is the flat copy)
+  enabled: true
+  additionalLabels: {}      # e.g. release: kube-prometheus-stack, to match the Prometheus ruleSelector

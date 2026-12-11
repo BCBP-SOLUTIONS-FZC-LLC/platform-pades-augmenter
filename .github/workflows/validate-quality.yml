@@ -83,7 +83,7 @@ jobs:
         run: |
           chart=deploy/helm/platform-pades-augmenter
           helm lint "$chart" -f "$chart/ci-values.yaml"
-          for v in values-dev.yaml ""; do
+          for v in values-dev.yaml values-staging.yaml values-prod.yaml ""; do
             helm template r "$chart" -f "$chart/ci-values.yaml" ${v:+-f "$chart/$v"} >> /tmp/render.yaml
             echo '---' >> /tmp/render.yaml
           done

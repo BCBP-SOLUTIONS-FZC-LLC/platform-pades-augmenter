@@ -1,0 +1,29 @@
+# Prometheus Adapter rule: exposes platform_pades_augment_inflight to the Custom Metrics API so the HPA
+# (templates/workload.yaml, autoscaling.inflightPerPod) can scale on requests in flight per pod.
+#
+# metric_status: proposed (platform_pades_augment_* are not yet ratified).
+# Merge into the existing prometheus-adapter ConfigMap, do not replace it. Without it the HPA falls back to CPU only.
+# After applying:
+#   kubectl get --raw /apis/custom.metrics.k8s.io/v1beta1 | jq '.resources[].name' | grep inflight
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-adapter-config
+  namespace: observability   # the namespace of prometheus-adapter
+  labels:
+    app.kubernetes.io/name: prometheus-adapter
+    app.kubernetes.io/component: metrics
+  annotations:
+    observability.platform/metric-status: proposed
+data:
+  config.yaml: |
+    rules:
+      - seriesQuery: 'platform_pades_augment_inflight{namespace!="",pod!=""}'
+        resources:
+          overrides:
+            namespace: { resource: namespace }
+            pod: { resource: pod }
+        name:
+          matches: "^platform_pades_augment_inflight$"
+          as: "platform_pades_augment_inflight"
+        metricsQuery: 'max(<<.Series>>{<<.LabelMatchers>>}) by (<<.GroupBy>>)'

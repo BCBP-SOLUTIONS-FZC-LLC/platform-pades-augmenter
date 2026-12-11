@@ -331,7 +331,7 @@ Three conformance checks block CI: `scripts/conformance-metrics.sh` (`metricslin
 
 ## Deployment
 
-The Helm chart is `deploy/helm/platform-pades-augmenter`: Deployment, Service, PodDisruptionBudget, HPA, NetworkPolicy, ServiceMonitor and the Istio resources (`PeerAuthentication`, `AuthorizationPolicy`, `Sidecar`, `DestinationRule`, `ServiceEntry`). Every environment-specific value is in `values.yaml` or `values-<env>.yaml`; required values fail the render.
+The Helm chart is `deploy/helm/platform-pades-augmenter`: Deployment, Service, ServiceAccount, PodDisruptionBudget, HPA, NetworkPolicy, ServiceMonitor, PrometheusRule and the Istio resources (`PeerAuthentication`, `AuthorizationPolicy`, `Sidecar`, `DestinationRule`, `ServiceEntry`). Every environment-specific value is in `values.yaml` or `values-<env>.yaml` (`dev`, `staging`, `prod`); required values fail the render. `deploy/monitoring/` holds the flat alert rules, the SLO recording and burn-rate rules, the prometheus-adapter rule for the HPA's in-flight metric and a Grafana dashboard.
 
 | Value | Purpose |
 |---|---|
