@@ -384,7 +384,7 @@ Seven workflow files, shaped like `platform-sealing`'s; shell logic lives in `.g
 
 - **`ci.yml`**: orchestrator (push and PR to `main`, skipping Markdown- and `docs/`-only commits): `validate-test` ∥ `validate-quality` ∥ `validate-dependencies`; then `validate-image`; then a PR summary comment. A weekly run (Monday 03:00) rebuilds on the patched base image; a nightly run (02:30) runs the dependency scan alone.
 - **`validate-test.yml`** (reusable): `./mvnw verify` with the JaCoCo gate and the SBOM, the metrics conformance check, and the `e2e` job on the built image.
-- **`validate-quality.yml`** (reusable): the HTML-escape guard, Checkstyle and SpotBugs, `docs-check`, the licence allowlist, and Helm lint and `kubeconform`.
+- **`validate-quality.yml`** (reusable): the HTML-escape guard, Checkstyle and SpotBugs, `docs-check`, the licence allowlist, and Helm lint, `kubeconform` and `scripts/chart-check.sh` (assertions on the rendered Sidecar, NetworkPolicy, OTLP and pod hardening).
 - **`validate-dependencies.yml`** (reusable): OWASP Dependency-Check, blocking at CVSS 7, with the NVD data cached.
 - **`validate-image.yml`** (reusable): builds the image (`--pull`), Trivy (HIGH and CRITICAL block, SARIF, CycloneDX SBOM) and the span conformance check.
 - **`changelog-check.yml`**: PRs touching `src/main`, `pom.xml`, the `Dockerfile` or `deploy/` must update `CHANGELOG.md`.

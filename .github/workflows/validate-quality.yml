@@ -88,6 +88,9 @@ jobs:
             echo '---' >> /tmp/render.yaml
           done
 
+      - name: Assert the rendered mesh, network and pod rules
+        run: bash scripts/chart-check.sh
+
       - name: Validate the rendered manifests
         run: |
           curl -fsSL https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz | tar xz kubeconform

@@ -39,6 +39,7 @@ scripts/mvn.sh -B -ntp -Plicense-check -DskipTests verify                       
 NVD_API_KEY=... scripts/mvn.sh -B -ntp -Pdependency-scan -DskipTests verify           # OWASP, blocks at CVSS 7 (never run locally yet)
 docker build -t platform-pades-augmenter:dev .                                       # the image
 bash scripts/docs-check.sh               # diagrams embedded byte for byte in ARCHITECTURE.md
+bash scripts/chart-check.sh              # assertions on the rendered chart (helm, or the alpine/helm image)
 scripts/conformance-metrics.sh           # metricslint on target/conformance/scrape.txt (needs go and platform-gincommon access)
 IMAGE=platform-pades-augmenter:dev scripts/conformance-spans.sh
 scripts/compose-up.sh && scripts/make-bt.sh   # local stack and a real extension (needs ../platform-sealing and Go)
@@ -139,7 +140,7 @@ Read once by `SettingsLoader`: `OBSERVABILITY_DOMAIN`, `APP_ENV` or `ENVIRONMENT
 |---|---|---|
 | `ci.yml` | push/PR to `main` (skips Markdown and `docs/` only), weekly (Mon 03:00), nightly (02:30, dependency scan only) | `validate-test` ∥ `validate-quality` ∥ `validate-dependencies`; then `validate-image`; then `pr-summary` |
 | `validate-test.yml` | reusable | `./mvnw verify` (JaCoCo), metrics conformance, SBOM, `e2e` on the built image |
-| `validate-quality.yml` | reusable | HTML-escape guard, Checkstyle and SpotBugs, docs-check, licence allowlist, Helm lint and kubeconform |
+| `validate-quality.yml` | reusable | HTML-escape guard, Checkstyle and SpotBugs, docs-check, licence allowlist, Helm lint, `chart-check.sh` and kubeconform |
 | `validate-dependencies.yml` | reusable | OWASP Dependency-Check (blocks at CVSS 7; needs `NVD_API_KEY`) |
 | `validate-image.yml` | reusable | build `--pull`, Trivy (HIGH and CRITICAL), SBOM, span conformance |
 | `changelog-check.yml` | PR touching `src/main`, `pom.xml`, `Dockerfile`, `deploy/` | `CHANGELOG.md` must change |
