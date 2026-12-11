@@ -210,7 +210,7 @@ Without a local JDK, `scripts/mvn.sh` runs the same Maven command in the `eclips
 
 `scripts/install-hooks.sh` installs the git hooks (`.githooks/`): pre-commit (content guard, workflow and shell checks, `docs-check`, and Checkstyle and SpotBugs when Java is staged) and pre-push (the tests and a Trivy scan of the dependency manifests). Skip once with `--no-verify`.
 
-The e2e tests need the Docker socket: add `-v /var/run/docker.sock:/var/run/docker.sock -e TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal -e DOCKER_HOST=unix:///var/run/docker.sock` and `-Pe2e`.
+The e2e tests need the Docker socket: add `--group-add 0 -v /var/run/docker.sock:/var/run/docker.sock -e TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal -e DOCKER_HOST=unix:///var/run/docker.sock` and `-Pe2e`.
 
 ### Running a single test
 

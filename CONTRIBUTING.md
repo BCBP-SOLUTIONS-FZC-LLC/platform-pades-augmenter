@@ -28,7 +28,7 @@ Without a local JDK, `scripts/mvn.sh -B -ntp verify` runs the same command in th
 docker run --rm -v "$PWD":/w -v "$HOME/.m2":/root/.m2 -w /w eclipse-temurin:21-jdk ./mvnw -B -ntp verify
 ```
 
-The e2e tests need the Docker socket as well: add `-v /var/run/docker.sock:/var/run/docker.sock -e TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal -e DOCKER_HOST=unix:///var/run/docker.sock` and `-Pe2e`. Use `clean` after a dependency change.
+The e2e tests need the Docker socket as well: add `--group-add 0 -v /var/run/docker.sock:/var/run/docker.sock -e TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal -e DOCKER_HOST=unix:///var/run/docker.sock` and `-Pe2e`. Use `clean` after a dependency change.
 
 `scripts/install-hooks.sh` installs the git hooks from `.githooks/` into `.git/hooks` (run it once, and again after the hooks change):
 

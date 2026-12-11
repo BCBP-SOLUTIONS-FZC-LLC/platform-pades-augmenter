@@ -46,7 +46,7 @@ scripts/compose-up.sh && scripts/make-bt.sh   # local stack and a real extension
 ```
 
 - **Use `clean`** after a dependency change. `timeout` is not installed on macOS; BSD `sed` needs `sed -i ''`; use `python3` to edit files with awkward quoting.
-- **e2e** (`-Pe2e`) needs Docker. Through the Maven container, add `-v /var/run/docker.sock:/var/run/docker.sock -e TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal -e DOCKER_HOST=unix:///var/run/docker.sock` and run the plain `docker run ... ./mvnw` form from the README, not `mvn.sh`.
+- **e2e** (`-Pe2e`) needs Docker. Through the Maven container, add `--group-add 0 -v /var/run/docker.sock:/var/run/docker.sock -e TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal -e DOCKER_HOST=unix:///var/run/docker.sock` and run the plain `docker run ... ./mvnw` form from the README, not `mvn.sh`.
 - **The shell output wrapper (RTK) sometimes garbles `curl`:** re-run as `rtk bypass curl ...` when output is unusable.
 - **Hooks:** pre-commit (content guard, workflow and shell checks, docs-check, Checkstyle and SpotBugs when Java is staged) and pre-push (the tests, `trivy fs`). A Java pre-commit takes about two minutes through Docker. Skip once with `--no-verify` or `SKIP_PREPUSH=1`, only when the user asks.
 - **IDE diagnostics are often stale**; the Maven build is the source of truth. When reading gate logs, grep for `ERROR|FAIL|violation|BUILD`.
