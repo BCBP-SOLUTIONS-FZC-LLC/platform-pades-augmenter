@@ -1,0 +1,67 @@
+# SLO recording rules and burn-rate alerts for platform-pades-augmenter.
+#
+#  SLO-1  Availability: 99.5% of extend requests are not a service error (outcome != error). Refusals about the document
+#         or the evidence (bad_input, revoked, evidence_unavailable) are not counted against the service, except that a
+#         sustained evidence_unavailable is its own alert.
+#  SLO-2  Latency: 95% of extend requests complete within 1 s (the deadline is 2.5 s, the caller's is 3 s).
+#
+# Multi-window, multi-burn-rate (SRE book ch. 5). The histogram uses the request_duration bucket preset, which has le="1".
+# metric_status: proposed (platform_pades_augment_* are not yet ratified). Targets are provisional until the DEV load run.
+groups:
+  - name: platform-pades-augmenter.slo.records
+    interval: 30s
+    rules:
+      - record: pades_augment:error_ratio:rate5m
+        expr: |
+          sum by (domain, service, environment) (rate(platform_pades_augment_requests_total{outcome="error"}[5m]))
+          / sum by (domain, service, environment) (rate(platform_pades_augment_requests_total[5m]))
+      - record: pades_augment:error_ratio:rate1h
+        expr: |
+          sum by (domain, service, environment) (rate(platform_pades_augment_requests_total{outcome="error"}[1h]))
+          / sum by (domain, service, environment) (rate(platform_pades_augment_requests_total[1h]))
+      - record: pades_augment:error_ratio:rate6h
+        expr: |
+          sum by (domain, service, environment) (rate(platform_pades_augment_requests_total{outcome="error"}[6h]))
+          / sum by (domain, service, environment) (rate(platform_pades_augment_requests_total[6h]))
+      - record: pades_augment:slow_ratio:rate5m
+        expr: |
+          1 - (
+            sum by (domain, service, environment) (rate(platform_pades_augment_duration_seconds_bucket{le="1"}[5m]))
+            / sum by (domain, service, environment) (rate(platform_pades_augment_duration_seconds_count[5m]))
+          )
+      - record: pades_augment:slow_ratio:rate1h
+        expr: |
+          1 - (
+            sum by (domain, service, environment) (rate(platform_pades_augment_duration_seconds_bucket{le="1"}[1h]))
+            / sum by (domain, service, environment) (rate(platform_pades_augment_duration_seconds_count[1h]))
+          )
+
+  - name: platform-pades-augmenter.slo.alerts
+    rules:
+      - alert: PadesAugmenterAvailabilityFastBurn
+        # 99.5% target: budget 0.5%. 14.4x burn over 1h and 5m exhausts 2% of a 30-day budget in an hour.
+        expr: pades_augment:error_ratio:rate1h > (14.4 * 0.005) and pades_augment:error_ratio:rate5m > (14.4 * 0.005)
+        labels: { severity: critical, team: platform, slo: availability, metric_status: proposed }
+        annotations:
+          summary: Availability budget is burning fast
+          description: Service errors are above 7.2% over 1h and 5m. Treat as an outage of sealing.
+          runbook: "platform-pades-augmenter/errors"
+
+      - alert: PadesAugmenterAvailabilitySlowBurn
+        expr: pades_augment:error_ratio:rate6h > (6 * 0.005) and pades_augment:error_ratio:rate1h > (6 * 0.005)
+        labels: { severity: warning, team: platform, slo: availability, metric_status: proposed }
+        annotations:
+          summary: Availability budget is burning steadily
+          description: Service errors are above 3% over 6h and 1h.
+          runbook: "platform-pades-augmenter/errors"
+
+      - alert: PadesAugmenterLatencySlowBurn
+        expr: pades_augment:slow_ratio:rate1h > 0.10 and pades_augment:slow_ratio:rate5m > 0.10
+        for: 15m
+        labels: { severity: warning, team: platform, slo: latency, metric_status: proposed }
+        annotations:
+          summary: More than 10% of extend requests take over 1 s
+          description: >-
+            The target is 5%. Look at platform_dependency_request_seconds (OCSP and CRL) first: PKI latency is the usual
+            cause; then the PDF size distribution.
+          runbook: "platform-pades-augmenter/pki-slow"

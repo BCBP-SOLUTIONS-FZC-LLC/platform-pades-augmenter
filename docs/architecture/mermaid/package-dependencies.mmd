@@ -1,0 +1,28 @@
+graph LR
+    api(["api"])
+    config(["config"])
+    extend(["extend"])
+    dss(["dss"])
+    pki(["pki"])
+    limits(["limits"])
+    observability(["observability"])
+
+    api --> config
+    api --> extend
+    api --> limits
+    api --> observability
+    config --> dss
+    config --> extend
+    config --> limits
+    config --> observability
+    config --> pki
+    extend --> dss
+    extend --> limits
+    extend --> observability
+    dss --> config
+    pki --> config
+    pki --> limits
+    pki --> observability
+    observability --> dss
+    observability --> limits
+    observability --> pki

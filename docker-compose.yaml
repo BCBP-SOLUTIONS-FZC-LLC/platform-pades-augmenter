@@ -1,0 +1,65 @@
+# Local stack for hand testing and for pointing platform-sealing at: the augmenter image built from this repository, next to a
+# test PKI (the platform-sealing `pkisrv`: root, intermediates, OCSP and CRL endpoints, a certificate issuer with revocation).
+# It is NOT the platform-sealing end-to-end stack (that one, with OpenBao and a TSA, is platform-sealing/docker-compose.yaml) and
+# the automated end-to-end tests of this repository (./mvnw -Pe2e test) do not use it.
+#
+# Start:  scripts/compose-up.sh        Stop:  docker compose down -v
+# Then:   curl -s localhost:39090/readyz       (the augmenter's management port)
+#         curl -s -X POST -H 'Content-Type: application/pdf' --data-binary @bt.pdf localhost:38080/v1/extend -o lt.pdf
+# Host ports (API_PORT 38080, MGMT_PORT 39090, PKI_PORT 38081) are set to avoid clashes with other local stacks.
+# bt.pdf must be a PAdES-B-T PDF signed under this PKI: scripts/make-bt.sh makes one (platform-sealing's test/e2e/mkbt) into
+# .run/out/bt.pdf and runs it through this augmenter into .run/out/lt.pdf. Run it after each compose-up: the PKI is new every start.
+# `pkisrv` is built by the script on the host (it needs platform-sealing next to this repository) and mounted from ./.run.
+name: ${COMPOSE_PROJECT_NAME:-augmenter-local}
+
+services:
+  pki:
+    # Any Linux image works: pkisrv is a static binary mounted from the host. This one has bash for the health check.
+    image: ${PKI_IMAGE:-eclipse-temurin:21-jdk}
+    entrypoint: ["/e2e/pkisrv"]
+    environment:
+      PKI_DIR: /e2e/pki
+      PKI_PUBLIC_URL: http://pki:8081
+      PKI_LISTEN: 0.0.0.0:8081
+    volumes:
+      - ./.run:/e2e
+    ports:
+      - "127.0.0.1:${PKI_PORT:-38081}:8081"   # issue and revoke endpoints, for tests that drive the PKI by hand
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8081'"]
+      interval: 1s
+      timeout: 2s
+      retries: 30
+
+  augmenter:
+    build: .
+    image: ${AUGMENTER_IMAGE:-platform-pades-augmenter:dev}
+    depends_on:
+      pki:
+        condition: service_healthy
+    environment:
+      OBSERVABILITY_DOMAIN: documents
+      APP_ENV: dev
+      OTEL_SERVICE_NAME: platform-pades-augmenter
+      OTEL_TRACES_EXPORTER: none
+      AUGMENTER_TRUST_ROOTS_FILE: /e2e/pki/root.pem
+      AUGMENTER_TRUST_INTERMEDIATES_FILE: /e2e/pki/intermediates.pem
+      AUGMENTER_PKI_CA_FILE: /e2e/pki/root.pem
+      AUGMENTER_PKI_URL_PREFIXES: http://pki:8081/
+      AUGMENTER_PKI_ALLOW_PLAIN_HTTP: "true"   # the local test PKI is plain http; production uses https only
+      AUGMENTER_PKI_TIMEOUT: 800ms
+      AUGMENTER_MAX_PDF_BYTES: ${AUGMENTER_MAX_PDF_BYTES:-20971520}   # the chart's deployed value (20 MiB)
+      AUGMENTER_MAX_CONCURRENT: ${AUGMENTER_MAX_CONCURRENT:-4}        # the service default; the load-test proposal (docs/loadtest/baseline.md)
+    volumes:
+      - ./.run:/e2e:ro
+    # The way the Deployment runs it (LLD 14.1): read-only root, in-memory /tmp, no capabilities, 3 GiB.
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 512
+    mem_limit: 3g
+    ports:
+      - "127.0.0.1:${API_PORT:-38080}:8080"   # POST /v1/extend
+      - "127.0.0.1:${MGMT_PORT:-39090}:9090"   # /healthz /readyz /metrics

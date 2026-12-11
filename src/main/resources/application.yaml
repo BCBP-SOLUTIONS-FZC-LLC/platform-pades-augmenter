@@ -1,0 +1,48 @@
+# LLD 13. Required variables are validated at startup in the config package (Phase 2).
+spring:
+  application:
+    name: platform-pades-augmenter
+  main:
+    banner-mode: "off"
+  mvc:
+    problemdetails:
+      enabled: false
+  servlet:
+    multipart:
+      enabled: false
+
+server:
+  port: ${AUGMENTER_PORT:8080}
+  shutdown: graceful
+  tomcat:
+    connection-timeout: 5s   # one blocking socket read; BodyReader adds the total limit (a client sending a byte at a time)
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+
+# LLD 4.3: health and metrics on a separate management port
+management:
+  server:
+    port: ${AUGMENTER_MANAGEMENT_PORT:9090}
+  endpoints:
+    web:
+      exposure:
+        include: healthz,readyz,scrape
+      base-path: /
+      path-mapping:
+        scrape: metrics
+  endpoint:
+    prometheus:
+      access: none  # replaced by ScrapeEndpoint (same registry, no *_max series)
+  metrics:
+    # LLD 12.2: Spring's http.server.requests is replaced by HttpMetricsFilter (platform_http_*). Only the platform_*
+    # meters and the runtime binders governance permits (jvm_*, process_*) are exported; the rest are off.
+    enable:
+      http: false
+      disk: false
+      system: false
+      logback: false
+      application: false
+      executor: false
+      tomcat: false

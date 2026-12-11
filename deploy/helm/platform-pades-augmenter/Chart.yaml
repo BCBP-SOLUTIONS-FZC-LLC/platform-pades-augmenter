@@ -1,0 +1,15 @@
+apiVersion: v2
+name: platform-pades-augmenter
+description: PAdES-B-T to PAdES-B-LT augmentation service (LLD 14)
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
+kubeVersion: ">=1.28.0"
+keywords:
+  - pades
+  - eu-dss
+  - sealing
+  - platform
+maintainers:
+  - name: BCBP Solutions
+    email: platform@bcbpsolutions.com

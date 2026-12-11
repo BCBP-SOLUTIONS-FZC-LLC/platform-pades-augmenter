@@ -1,0 +1,401 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+    <version>4.2.0</version>
+    <relativePath/>
+  </parent>
+
+  <groupId>ae.bcbpsolutions.platform</groupId>
+  <artifactId>platform-pades-augmenter</artifactId>
+  <version>1.0.0-SNAPSHOT</version>
+  <name>platform-pades-augmenter</name>
+  <description>Stateless service that extends PAdES-B-T PDFs to PAdES-B-LT with EU DSS (LLD rev 0.6)</description>
+
+  <properties>
+    <java.version>21</java.version>
+    <!-- Tests tagged e2e need Docker and the built image: they run only in the e2e profile (./mvnw -Pe2e test). -->
+    <excludedGroups>e2e</excludedGroups>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <project.build.outputTimestamp>2026-12-11T00:00:00Z</project.build.outputTimestamp>
+    <!-- LLD 3.1: EU DSS pinned to 6.5.1 through its BOM -->
+    <dss.version>6.5.1</dss.version>
+    <!-- Spring Boot's BOM manages commons-lang3 below what DSS 6.5.1 needs (org.apache.commons.lang3.Strings): pin DSS's. -->
+    <commons-lang3.version>3.21.0</commons-lang3.version>
+    <logstash-logback-encoder.version>8.1</logstash-logback-encoder.version>
+    <bouncycastle.version>1.86</bouncycastle.version>
+    <jacoco.version>0.8.13</jacoco.version>
+    <spotbugs-maven-plugin.version>4.9.3.2</spotbugs-maven-plugin.version>
+    <maven-checkstyle-plugin.version>3.6.0</maven-checkstyle-plugin.version>
+    <checkstyle.version>10.23.1</checkstyle.version>
+    <cyclonedx-maven-plugin.version>2.9.1</cyclonedx-maven-plugin.version>
+    <dependency-check.version>12.1.3</dependency-check.version>
+    <license-maven-plugin.version>2.6.0</license-maven-plugin.version>
+  </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <!-- First import wins: keeps JUnit at Spring Boot's version. dss-bom also manages JUnit (5.x), which Spring 7's
+           test support does not run on. -->
+      <dependency>
+        <groupId>org.junit</groupId>
+        <artifactId>junit-bom</artifactId>
+        <version>${junit-jupiter.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>eu.europa.ec.joinup.sd-dss</groupId>
+        <artifactId>dss-bom</artifactId>
+        <version>${dss.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <!-- LLD 3.1 lists the complete set. Anything else is a stop-and-ask. -->
+  <dependencies>
+    <!-- LLD 12.5: the augmenter.* span names. API only; the implementation is the OpenTelemetry Java agent in the image
+         (no agent, no spans). Version managed by the Spring Boot BOM. -->
+    <dependency>
+      <groupId>io.opentelemetry</groupId>
+      <artifactId>opentelemetry-api</artifactId>
+    </dependency>
+
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-actuator</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.micrometer</groupId>
+      <artifactId>micrometer-registry-prometheus</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>net.logstash.logback</groupId>
+      <artifactId>logstash-logback-encoder</artifactId>
+      <version>${logstash-logback-encoder.version}</version>
+    </dependency>
+
+    <!-- EU DSS, unmodified separate JARs (AUG-OQ-1). PDFBox backend only: dss-pades-openpdf is never added. -->
+    <dependency>
+      <groupId>eu.europa.ec.joinup.sd-dss</groupId>
+      <artifactId>dss-pades</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>eu.europa.ec.joinup.sd-dss</groupId>
+      <artifactId>dss-pades-pdfbox</artifactId>
+      <!-- PDFBox pulls commons-logging; spring-jcl provides the same API and routes it to SLF4J. With both, a plain-text banner
+           precedes the JSON log lines. -->
+      <exclusions>
+        <exclusion>
+          <groupId>commons-logging</groupId>
+          <artifactId>commons-logging</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>eu.europa.ec.joinup.sd-dss</groupId>
+      <artifactId>dss-service</artifactId>
+      <!-- DSS's Apache HttpClient data loaders are not used: every PKI call goes through AllowlistDataLoader (JDK HttpClient). -->
+      <exclusions>
+        <exclusion>
+          <groupId>org.apache.httpcomponents.client5</groupId>
+          <artifactId>httpclient5</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.apache.httpcomponents.core5</groupId>
+          <artifactId>httpcore5</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.apache.httpcomponents.core5</groupId>
+          <artifactId>httpcore5-h2</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>eu.europa.ec.joinup.sd-dss</groupId>
+      <artifactId>dss-utils-apache-commons</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>eu.europa.ec.joinup.sd-dss</groupId>
+      <artifactId>dss-crl-parser-x509crl</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>eu.europa.ec.joinup.sd-dss</groupId>
+      <artifactId>dss-validation</artifactId>
+    </dependency>
+    <!-- Required at runtime (AUG-R-1 finding 1): CMS generation. LLD 3.1 lists it from rev 0.7. -->
+    <dependency>
+      <groupId>eu.europa.ec.joinup.sd-dss</groupId>
+      <artifactId>dss-cms-object</artifactId>
+    </dependency>
+
+    <!-- BouncyCastle is a runtime dependency of EU DSS. Declared here only to pin the version DSS 6.5.1 resolves
+         (a test-scoped declaration would remove it from the runtime classpath). Tests use it for the test PKI. -->
+    <dependency>
+      <groupId>org.bouncycastle</groupId>
+      <artifactId>bcpkix-jdk18on</artifactId>
+      <version>${bouncycastle.version}</version>
+    </dependency>
+
+    <!-- Test only. dss-policy-jaxb: the default validation policy for the EU DSS validator interop test (LLD 15.3). -->
+    <dependency>
+      <groupId>eu.europa.ec.joinup.sd-dss</groupId>
+      <artifactId>dss-policy-jaxb</artifactId>
+      <scope>test</scope>
+    </dependency>
+
+    <!-- Test only (approved). ArchUnit pins the package layering of ARCHITECTURE.md; the core artifact, called from plain JUnit tests. Apache-2.0. -->
+    <dependency>
+      <groupId>com.tngtech.archunit</groupId>
+      <artifactId>archunit</artifactId>
+      <version>1.5.1</version>
+      <scope>test</scope>
+    </dependency>
+
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <!-- Boot 4 moved TestRestTemplate out of spring-boot-test -->
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-resttestclient</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-restclient</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers-junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <finalName>platform-pades-augmenter</finalName>
+    <plugins>
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+        <configuration>
+          <layers><enabled>true</enabled></layers>
+        </configuration>
+      </plugin>
+
+      <plugin>
+        <groupId>org.jacoco</groupId>
+        <artifactId>jacoco-maven-plugin</artifactId>
+        <version>${jacoco.version}</version>
+        <executions>
+          <execution>
+            <id>prepare-agent</id>
+            <goals><goal>prepare-agent</goal></goals>
+          </execution>
+          <execution>
+            <id>report</id>
+            <phase>verify</phase>
+            <goals><goal>report</goal></goals>
+          </execution>
+          <execution>
+            <!-- LLD 17.1: coverage >= 90 % on extend, dss, pki and api -->
+            <id>check</id>
+            <phase>verify</phase>
+            <goals><goal>check</goal></goals>
+            <configuration>
+              <rules>
+                <rule>
+                  <element>PACKAGE</element>
+                  <includes>
+                    <include>ae.bcbpsolutions.platform.augmenter.extend</include>
+                    <include>ae.bcbpsolutions.platform.augmenter.dss</include>
+                    <include>ae.bcbpsolutions.platform.augmenter.pki</include>
+                    <include>ae.bcbpsolutions.platform.augmenter.api</include>
+                  </includes>
+                  <limits>
+                    <limit>
+                      <counter>LINE</counter>
+                      <value>COVEREDRATIO</value>
+                      <minimum>0.90</minimum>
+                    </limit>
+                  </limits>
+                </rule>
+              </rules>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-checkstyle-plugin</artifactId>
+        <version>${maven-checkstyle-plugin.version}</version>
+        <dependencies>
+          <dependency>
+            <groupId>com.puppycrawl.tools</groupId>
+            <artifactId>checkstyle</artifactId>
+            <version>${checkstyle.version}</version>
+          </dependency>
+        </dependencies>
+        <configuration>
+          <configLocation>config/checkstyle.xml</configLocation>
+          <includeTestSourceDirectory>true</includeTestSourceDirectory>
+          <consoleOutput>true</consoleOutput>
+          <failsOnError>true</failsOnError>
+          <violationSeverity>warning</violationSeverity>
+        </configuration>
+        <executions>
+          <execution>
+            <id>checkstyle</id>
+            <phase>verify</phase>
+            <goals><goal>check</goal></goals>
+          </execution>
+        </executions>
+      </plugin>
+
+      <plugin>
+        <groupId>com.github.spotbugs</groupId>
+        <artifactId>spotbugs-maven-plugin</artifactId>
+        <version>${spotbugs-maven-plugin.version}</version>
+        <configuration>
+          <effort>Max</effort>
+          <threshold>Medium</threshold>
+          <failOnError>true</failOnError>
+          <excludeFilterFile>config/spotbugs-exclude.xml</excludeFilterFile>
+        </configuration>
+        <executions>
+          <execution>
+            <id>spotbugs</id>
+            <phase>verify</phase>
+            <goals><goal>check</goal></goals>
+          </execution>
+        </executions>
+      </plugin>
+
+      <!-- LLD 17.1 SBOM: CycloneDX, published with each image -->
+      <plugin>
+        <groupId>org.cyclonedx</groupId>
+        <artifactId>cyclonedx-maven-plugin</artifactId>
+        <version>${cyclonedx-maven-plugin.version}</version>
+        <configuration>
+          <outputFormat>json</outputFormat>
+          <outputName>platform-pades-augmenter.cdx</outputName>
+        </configuration>
+        <executions>
+          <execution>
+            <phase>package</phase>
+            <goals><goal>makeAggregateBom</goal></goals>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+
+  <profiles>
+    <!-- End-to-end tests against the built image (src/test/.../e2e). Needs Docker and platform-pades-augmenter:dev. -->
+    <profile>
+      <id>e2e</id>
+      <properties>
+        <excludedGroups>none</excludedGroups>
+        <groups>e2e</groups>
+        <jacoco.skip>true</jacoco.skip>
+      </properties>
+    </profile>
+
+    <!-- LLD 17.1 dependency scan, blocking on high and critical. Run in CI: ./mvnw -Pdependency-scan verify -->
+    <profile>
+      <id>dependency-scan</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.owasp</groupId>
+            <artifactId>dependency-check-maven</artifactId>
+            <version>${dependency-check.version}</version>
+            <configuration>
+              <failBuildOnCVSS>7.0</failBuildOnCVSS>
+              <skipTestScope>true</skipTestScope>
+              <suppressionFiles>
+                <suppressionFile>${project.basedir}/config/dependency-check-suppressions.xml</suppressionFile>
+              </suppressionFiles>
+              <!-- The NVD key comes from the CI secret NVD_API_KEY Without it the NVD download is throttled to a crawl. -->
+              <nvdApiKeyEnvironmentVariable>NVD_API_KEY</nvdApiKeyEnvironmentVariable>
+              <nvdApiDelay>1000</nvdApiDelay>
+              <nvdMaxRetryCount>10</nvdMaxRetryCount>
+              <!-- Sonatype OSS Index now answers 401 without an account, and a failed request aborts the scan. The NVD stays the source; Trivy (pre-push, CI) covers the rest. -->
+              <ossindexAnalyzerEnabled>false</ossindexAnalyzerEnabled>
+            </configuration>
+            <executions>
+              <execution>
+                <goals><goal>check</goal></goals>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+
+    <!-- LLD 17.1 licence allowlist. EU DSS is handled per AUG-OQ-1. Run in CI: ./mvnw -Plicense-check verify -->
+    <profile>
+      <id>license-check</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.codehaus.mojo</groupId>
+            <artifactId>license-maven-plugin</artifactId>
+            <version>${license-maven-plugin.version}</version>
+            <configuration>
+              <!-- EU DSS (LGPL-2.1, declared as the unversioned 'GNU Lesser General Public License') is the one recorded
+                   exception: its licence review is open item AUG-OQ-1 and must close before the first production deployment
+                   (LLD 16, 17.1). It is listed in THIRD-PARTY-NOTICES.md. Remove this exclusion when AUG-OQ-1 closes. -->
+              <excludedGroups>eu\.europa\.ec\.joinup\.sd-dss</excludedGroups>
+              <excludedScopes>test</excludedScopes> <!-- the allowlist governs what ships, not test tooling -->
+              <failOnBlacklist>true</failOnBlacklist>
+              <failIfWarning>false</failIfWarning>
+              <includedLicenses>
+                <includedLicense>Apache-2.0</includedLicense>
+                <includedLicense>MIT</includedLicense>
+                <includedLicense>BSD-2-Clause</includedLicense>
+                <includedLicense>BSD-3-Clause</includedLicense>
+                <includedLicense>EPL-1.0</includedLicense>
+                <includedLicense>EPL-2.0</includedLicense>
+                <includedLicense>LGPL-2.1</includedLicense>
+                <includedLicense>LGPL-2.1-or-later</includedLicense>
+                <includedLicense>CDDL-1.1</includedLicense>
+                <includedLicense>GPL-2.0-with-classpath-exception</includedLicense>
+              </includedLicenses>
+              <licenseMerges>
+                <licenseMerge>Apache-2.0|Apache License, Version 2.0|The Apache Software License, Version 2.0|Apache 2|Apache License 2.0|Apache 2.0|The Apache License, Version 2.0</licenseMerge>
+                <licenseMerge>MIT|MIT License|The MIT License|Bouncy Castle Licence</licenseMerge>
+                <licenseMerge>BSD-3-Clause|BSD License|The BSD License|BSD 3-Clause|EDL 1.0|Eclipse Distribution License - v 1.0|Eclipse Distribution License v. 1.0</licenseMerge>
+                <licenseMerge>BSD-2-Clause|Public Domain, per Creative Commons CC0</licenseMerge>
+                <licenseMerge>EPL-2.0|Eclipse Public License v2.0|Eclipse Public License - v 2.0|EPL 2.0</licenseMerge>
+                <licenseMerge>GPL-2.0-with-classpath-exception|GPL2 w/ CPE|GNU General Public License, version 2, with the Classpath Exception</licenseMerge>
+                <licenseMerge>EPL-1.0|Eclipse Public License - v 1.0|Eclipse Public License 1.0</licenseMerge>
+                <licenseMerge>LGPL-2.1|GNU Lesser General Public License, version 2.1|GNU Lesser General Public License v2.1 only|LGPL 2.1</licenseMerge>
+              </licenseMerges>
+            </configuration>
+            <executions>
+              <execution>
+                <goals><goal>add-third-party</goal></goals>
+                <phase>verify</phase>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
+</project>

@@ -1,0 +1,43 @@
+graph TD
+    subgraph edge["Edge  -  api/  and  limits/"]
+        controller["api<br/>ExtendController · ErrorBody · ManagementEndpoints · ScrapeEndpoint"]
+        limits["limits<br/>ConcurrencyGate · BodyReader (hard byte cap, read deadline) · ReadinessGate · RequestBudget"]
+    end
+
+    subgraph flow["Extension flow  -  extend/"]
+        service["extend<br/>ExtendService (one deadline, bounded worker pool) · ShapeChecker (shape, PKIX chain) · Shape · SelfCheck · ExtendException"]
+    end
+
+    subgraph dss["EU DSS wiring  -  dss/"]
+        extender["dss<br/>DssExtender · Extender · DssServiceFactory · RecordingSources<br/>EvidenceRecorder (decides revoked and stale; leaf needs OCSP) · CertKey · CapturingAlert · RequestContext"]
+        eudss[["EU DSS 6.5.1 (unmodified JARs)<br/>PAdESService · CommonCertificateVerifier"]]
+    end
+
+    subgraph pki["Evidence I/O  -  pki/  (the only code that opens a connection)"]
+        loader["pki<br/>AllowlistDataLoader (URL prefixes, TLS pinned to AUGMENTER_PKI_CA_FILE)<br/>CrlCache (bounded, until nextUpdate) · PkiHttp · PkiReason"]
+    end
+
+    subgraph obs["Signals  -  observability/"]
+        signals["observability<br/>AugmentMetrics · PkiMetrics · Spans · Buckets<br/>HttpMetricsFilter · IdentityLogFields"]
+    end
+
+    subgraph cfg["Composition root  -  config/"]
+        settings["config<br/>Settings · SettingsLoader (fail fast) · PemFiles · AugmenterConfiguration"]
+    end
+
+    controller --> limits
+    controller --> service
+    controller --> signals
+    service --> extender
+    service --> signals
+    service --> limits
+    extender --> eudss
+    eudss --> loader
+    loader --> signals
+    loader --> limits
+    signals --> limits
+    settings --> controller
+    settings --> service
+    settings --> extender
+    settings --> loader
+    settings --> limits

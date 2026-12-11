@@ -1,0 +1,9 @@
+{
+  "_comment": "PINNED LOCAL COPY (LLD 12.6, Phase 4). platform-gincommon has not published the Standard's log-field JSON Schema; this is the contract this service enforces until it does. Replace with the published schema when it exists.",
+  "required": ["ts", "level", "msg", "domain", "service", "environment"],
+  "optional": ["logger", "tags", "trace_id", "span_id", "trace_flags", "stack_trace", "request_id", "outcome", "code", "reason",
+               "input_bytes", "output_bytes", "duration_ms", "chain", "serial", "issuer"],
+  "levels": ["debug", "info", "warn", "error"],
+  "identity_pattern": "^[a-z0-9][a-z0-9._-]*$",
+  "forbidden_substrings_in_keys": ["body", "content", "pdf", "document", "password", "secret", "token"]
+}

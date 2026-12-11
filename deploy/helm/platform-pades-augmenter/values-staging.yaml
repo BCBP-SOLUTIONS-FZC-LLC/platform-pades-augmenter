@@ -1,0 +1,5 @@
+# Staging overrides. helm upgrade ... -f values.yaml -f values-staging.yaml
+# The registry, trust ConfigMaps, PKI prefixes, OpenBao and the collector are Platform's and are set at deploy time.
+replicas: 2
+autoscaling: { minReplicas: 2, maxReplicas: 4, cpuUtilization: 70, inflightPerPod: 6 }
+identity: { environment: staging }

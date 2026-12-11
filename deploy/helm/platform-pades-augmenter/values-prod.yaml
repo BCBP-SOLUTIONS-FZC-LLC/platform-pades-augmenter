@@ -1,0 +1,7 @@
+# Prod overrides. helm upgrade ... -f values.yaml -f values-prod.yaml
+# Sizing is provisional: it waits for the DEV load run and Tender's peak rate (README, "Not yet").
+# The registry, trust ConfigMaps, PKI prefixes, OpenBao and the collector are Platform's and are set at deploy time.
+replicas: 2
+autoscaling: { minReplicas: 2, maxReplicas: 6, cpuUtilization: 70, inflightPerPod: 6 }
+identity: { environment: prod }
+istio: { enabled: true, terminationDrainDuration: 30s }   # PeerAuthentication STRICT on 8080 and the AuthorizationPolicy are required in prod

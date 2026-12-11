@@ -1,0 +1,23 @@
+# Default: every file requires review from the platform team.
+# Replace @BCBP-SOLUTIONS-FZC-LLC/platform-team with your actual team slug.
+* @BCBP-SOLUTIONS-FZC-LLC/platform-team
+
+# Workflow and release automation changes require explicit sign-off.
+.github/workflows/ @BCBP-SOLUTIONS-FZC-LLC/platform-team
+
+# The contract with platform-sealing (LLD 4, 7, 8): the API, the DSS configuration,
+# the allowlist of what may be appended and the frozen-evidence contract tests.
+src/main/java/ae/bcbpsolutions/platform/augmenter/api/ @BCBP-SOLUTIONS-FZC-LLC/platform-team
+src/main/java/ae/bcbpsolutions/platform/augmenter/extend/ @BCBP-SOLUTIONS-FZC-LLC/platform-team
+src/main/java/ae/bcbpsolutions/platform/augmenter/dss/ @BCBP-SOLUTIONS-FZC-LLC/platform-team
+src/test/resources/ @BCBP-SOLUTIONS-FZC-LLC/platform-team
+
+# What reaches production: image, chart, dependency and licence policy.
+Dockerfile @BCBP-SOLUTIONS-FZC-LLC/platform-team
+deploy/ @BCBP-SOLUTIONS-FZC-LLC/platform-team
+pom.xml @BCBP-SOLUTIONS-FZC-LLC/platform-team
+config/ @BCBP-SOLUTIONS-FZC-LLC/platform-team
+THIRD-PARTY-NOTICES.md @BCBP-SOLUTIONS-FZC-LLC/platform-team
+
+# The design, and what departs from it.
+docs/ @BCBP-SOLUTIONS-FZC-LLC/platform-team

@@ -1,0 +1,131 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "aug.name" . }}
+  labels: {{- include "aug.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicas }}
+  selector:
+    matchLabels: {{- include "aug.selector" . | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "aug.selector" . | nindent 8 }}
+      annotations:
+        {{- if .Values.istio.enabled }}
+        sidecar.istio.io/inject: "true"
+        proxy.istio.io/config: |
+          holdApplicationUntilProxyStarts: true
+          terminationDrainDuration: {{ .Values.istio.terminationDrainDuration }}
+        {{- end }}
+    spec:
+      terminationGracePeriodSeconds: 30
+      serviceAccountName: {{ include "aug.name" . }}
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: {{- include "aug.selector" . | nindent 14 }}
+      containers:
+        - name: app
+          image: "{{ include "aug.require" (dict "name" "image.repository" "value" .Values.image.repository) }}:{{ include "aug.require" (dict "name" "image.tag" "value" .Values.image.tag) }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - { name: http, containerPort: 8080 }
+            - { name: management, containerPort: 9090 }
+          env:
+            - { name: OBSERVABILITY_DOMAIN, value: {{ include "aug.require" (dict "name" "identity.domain" "value" .Values.identity.domain) | quote }} }
+            - { name: APP_ENV, value: {{ include "aug.require" (dict "name" "identity.environment" "value" .Values.identity.environment) | quote }} }
+            - { name: OTEL_SERVICE_NAME, value: {{ include "aug.name" . | quote }} }
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: "service.namespace=$(OBSERVABILITY_DOMAIN),deployment.environment.name=$(APP_ENV),service.version={{ .Chart.AppVersion }}"
+            - { name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://{{ include "aug.require" (dict "name" "otel.collectorHost" "value" .Values.otel.collectorHost) }}:{{ .Values.otel.collectorPort }}" }
+            - { name: OTEL_EXPORTER_OTLP_PROTOCOL, value: grpc }   # collectorPort 4317 is the gRPC port; the agent defaults to http/protobuf (4318)
+            - { name: AUGMENTER_TRUST_ROOTS_FILE, value: /etc/augmenter/roots/roots.pem }
+            - { name: AUGMENTER_TRUST_INTERMEDIATES_FILE, value: /etc/augmenter/intermediates/intermediates.pem }
+            - { name: AUGMENTER_PKI_CA_FILE, value: /etc/augmenter/pki-ca/ca.pem }
+            - { name: AUGMENTER_PKI_URL_PREFIXES, value: {{ join "," (required "config.pkiUrlPrefixes is required" .Values.config.pkiUrlPrefixes) | quote }} }
+            - { name: AUGMENTER_MAX_PDF_BYTES, value: {{ .Values.config.maxPdfBytes | int64 | quote }} }
+            - { name: AUGMENTER_MAX_CONCURRENT, value: {{ .Values.config.maxConcurrent | quote }} }
+            - { name: AUGMENTER_REQUEST_DEADLINE, value: {{ .Values.config.requestDeadline | quote }} }
+          startupProbe:
+            httpGet: { path: /healthz, port: management }
+            periodSeconds: 5
+            failureThreshold: 12   # 60 s of JVM warm-up
+          livenessProbe:
+            httpGet: { path: /healthz, port: management }
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: { path: /readyz, port: management }
+            periodSeconds: 5
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: roots, mountPath: /etc/augmenter/roots, readOnly: true }
+            - { name: intermediates, mountPath: /etc/augmenter/intermediates, readOnly: true }
+            - { name: pki-ca, mountPath: /etc/augmenter/pki-ca, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: roots, configMap: { name: {{ include "aug.require" (dict "name" "config.trustRootsConfigMap" "value" .Values.config.trustRootsConfigMap) | quote }}, items: [{ key: roots.pem, path: roots.pem }] } }
+        - { name: intermediates, configMap: { name: {{ include "aug.require" (dict "name" "config.trustIntermediatesConfigMap" "value" .Values.config.trustIntermediatesConfigMap) | quote }}, items: [{ key: intermediates.pem, path: intermediates.pem }] } }
+        - { name: pki-ca, configMap: { name: {{ include "aug.require" (dict "name" "config.pkiCaConfigMap" "value" .Values.config.pkiCaConfigMap) | quote }}, items: [{ key: ca.pem, path: ca.pem }] } }
+        # In-memory and size-limited: nothing a request handles is written here (LLD 11), the JVM only needs a tmp directory.
+        - { name: tmp, emptyDir: { medium: Memory, sizeLimit: 64Mi } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "aug.name" . }}
+  labels: {{- include "aug.labels" . | nindent 4 }}
+spec:
+  selector: {{- include "aug.selector" . | nindent 4 }}
+  ports:
+    - { name: http, port: 8080, targetPort: http }
+    - { name: management, port: 9090, targetPort: management }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "aug.name" . }}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {{- include "aug.selector" . | nindent 6 }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ include "aug.name" . }}
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: {{ include "aug.name" . }} }
+  minReplicas: {{ .Values.autoscaling.minReplicas }}
+  maxReplicas: {{ .Values.autoscaling.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: {{ .Values.autoscaling.cpuUtilization }} } }
+    - type: Pods
+      pods:
+        metric: { name: platform_pades_augment_inflight }
+        target: { type: AverageValue, averageValue: {{ .Values.autoscaling.inflightPerPod | quote }} }
+{{- if .Values.monitoring.serviceMonitor }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "aug.name" . }}
+  labels: {{- include "aug.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels: {{- include "aug.selector" . | nindent 6 }}
+  endpoints:
+    - { port: management, path: /metrics, interval: 30s }
+{{- end }}

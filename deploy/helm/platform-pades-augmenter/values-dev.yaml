@@ -1,0 +1,3 @@
+replicas: 1
+autoscaling: { minReplicas: 1, maxReplicas: 2, cpuUtilization: 70, inflightPerPod: 6 }
+identity: { environment: dev }

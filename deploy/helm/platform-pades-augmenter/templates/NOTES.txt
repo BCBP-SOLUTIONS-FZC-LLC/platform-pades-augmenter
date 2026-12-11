@@ -1,0 +1,13 @@
+platform-pades-augmenter {{ .Chart.AppVersion }} (chart {{ .Chart.Version }}) deployed as {{ .Release.Name }} in {{ .Release.Namespace }}.
+
+  API         POST /v1/extend on port 8080 (only the callers listed in values: callers)
+  Management  /healthz /readyz /metrics on port 9090
+
+Check it:
+  kubectl -n {{ .Release.Namespace }} rollout status deploy/{{ include "aug.name" . }}
+  kubectl -n {{ .Release.Namespace }} get pods -l app.kubernetes.io/name={{ include "aug.name" . }}
+  kubectl -n {{ .Release.Namespace }} port-forward deploy/{{ include "aug.name" . }} 9090:9090   # then GET /readyz
+
+Not in the chart: the image (Platform's registry), the trust ConfigMaps, the OpenBao CA ConfigMap and the
+prometheus-adapter rule for the HPA (deploy/monitoring/prometheus-adapter-rule.yaml).
+Tender documents are never stored: nothing in this release has a volume other than in-memory /tmp.

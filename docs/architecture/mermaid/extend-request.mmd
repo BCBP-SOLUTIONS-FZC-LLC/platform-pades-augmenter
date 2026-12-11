@@ -1,0 +1,49 @@
+sequenceDiagram
+    participant L as platform-sealing (adopter pod)
+    participant C as ExtendController
+    participant G as ConcurrencyGate
+    participant S as ExtendService
+    participant D as EU DSS (in process)
+    participant R as EvidenceRecorder
+    participant O as Platform PKI (OpenBao OCSP)
+    participant K as Platform PKI (Root CRL)
+    L->>C: POST /v1/extend (B-T PDF, Istio mTLS)
+    C->>C: Content-Type, Content-Length at most AUGMENTER_MAX_PDF_BYTES
+    alt wrong type or too large
+        C-->>L: 400 or 413 bad_input
+    end
+    C->>G: tryAcquire (AUGMENTER_QUEUE_WAIT)
+    alt no slot
+        C-->>L: 503 unavailable (busy)
+    end
+    C->>C: read body with a hard cap, in memory
+    C->>S: extend(pdf, what is left of the deadline)
+    S->>S: start span augmenter.extend, run on a bounded worker pool (no free thread: 503 busy)
+    S->>D: shape check: parses, one signature, B-T, no DSS, every leaf chains to the Platform Root (PKIX)
+    alt shape refused
+        S-->>L: 400 bad_input (reason)
+    end
+    S->>D: extendDocument(PAdES_BASELINE_LT, VRI on)
+    D->>O: OCSP for signer leaf and TSA leaf (allowlisted URL, no cache)
+    O-->>D: signed responses
+    D->>K: Root CRL (allowlisted URL, cached until nextUpdate)
+    K-->>D: signed CRL
+    D->>R: every OCSP status, producedAt and CRL serial is recorded
+    D-->>S: B-LT PDF, or an alert
+    S->>R: verdict: revoked by chain, or stale (producedAt before T minus 60 s)
+    alt revoked
+        S-->>L: 422 revoked (chain signer or tsa)
+    else stale, missing or PKI failure
+        S-->>L: 503 evidence_unavailable
+    end
+    S->>S: self-check: input is a byte prefix, exactly one appended update
+    alt self-check fails
+        S-->>L: 500 unavailable (defect, error log, sizes only)
+    end
+    S->>R: every leaf has an OCSP token (a CRL-only leaf is stale_evidence)
+    alt leaf without OCSP
+        S-->>L: 503 evidence_unavailable
+    end
+    S-->>C: output bytes
+    C-->>L: 200 application/pdf (B-LT)
+    C->>G: release slot, drop references

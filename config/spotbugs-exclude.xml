@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FindBugsFilter>
+  <!-- Spring Boot entry point: SpringApplication.run result is intentionally unused -->
+  <Match>
+    <Class name="ae.bcbpsolutions.platform.augmenter.AugmenterApplication"/>
+    <Bug pattern="DM_EXIT,RV_RETURN_VALUE_IGNORED_BAD_PRACTICE"/>
+  </Match>
+  <!-- Records of immutable copies (List.copyOf, Set.copyOf) and Spring-injected collaborators: the
+       defensive-copy rule adds noise, not safety, for these types. -->
+  <Match>
+    <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+  </Match>
+  <!-- EU DSS's DataLoader extends Serializable; this loader holds an HttpClient and is never serialized. -->
+  <Match>
+    <Class name="ae.bcbpsolutions.platform.augmenter.pki.AllowlistDataLoader"/>
+    <Bug pattern="SE_TRANSIENT_FIELD_NOT_RESTORED,SE_BAD_FIELD"/>
+  </Match>
+</FindBugsFilter>

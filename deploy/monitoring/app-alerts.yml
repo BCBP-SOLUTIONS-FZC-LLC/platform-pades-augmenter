@@ -1,0 +1,151 @@
+# Prometheus alerting rules for platform-pades-augmenter.
+#
+# Metrics: platform_pades_augment_* and platform_dependency_request_seconds (this service), platform_http_* (platform-gincommon
+# shape), up (the ServiceMonitor). All are status `proposed` in the Platform Observability Registry until governance ratifies
+# them, so every alert carries metric_status: proposed.
+#
+# Labels on every series: domain, service, environment (the Observability Standard's identity).
+# platform_pades_augment_requests_total{outcome, code, reason}: outcome success | failure | error; code and reason are "none" on success.
+#   failure = the request was refused for a reason about the document or the evidence (bad_input, revoked, evidence_unavailable).
+#   error   = the service failed (unavailable, 5xx).
+#
+# No alert here may carry a document, tenant or certificate identifier: none is in a label.
+# The flat copy of the PrometheusRule rendered by the chart (templates/prometheusrule.yaml).
+groups:
+  - name: platform_pades_augmenter_availability
+    rules:
+      - alert: PadesAugmenterDown
+        expr: absent(up{job="platform-pades-augmenter"} == 1)
+        for: 2m
+        labels: { severity: critical, team: platform, metric_status: proposed }
+        annotations:
+          summary: platform-pades-augmenter has no healthy instance
+          description: >-
+            No pod has been scraped as healthy for 2 minutes. platform-sealing cannot extend a PDF to B-LT, so Tender cannot
+            seal. Check readiness: kubectl get pods -l app.kubernetes.io/name=platform-pades-augmenter
+          runbook: "platform-pades-augmenter/service-down"
+
+      - alert: PadesAugmenterReplicasMissing
+        expr: sum(up{job="platform-pades-augmenter"}) < 2
+        for: 5m
+        labels: { severity: warning, team: platform, metric_status: proposed }
+        annotations:
+          summary: platform-pades-augmenter is below two replicas
+          description: >-
+            Fewer than two pods are healthy; one more loss is an outage. Check node drains, the PodDisruptionBudget and
+            the image pull.
+          runbook: "platform-pades-augmenter/replicas-missing"
+
+  - name: platform_pades_augmenter_requests
+    rules:
+      - alert: PadesAugmenterErrors
+        # error = the service itself failed: busy, deadline, self-check failure or unexpected, which are the reasons busy, internal and self_check_failed.
+        expr: |
+          sum by (domain, service, environment) (rate(platform_pades_augment_requests_total{outcome="error"}[5m]))
+          /
+          sum by (domain, service, environment) (rate(platform_pades_augment_requests_total[5m])) > 0.05
+        for: 10m
+        labels: { severity: warning, team: platform, metric_status: proposed }
+        annotations:
+          summary: More than 5% of extend requests fail with a service error
+          description: >-
+            outcome=error is above 5% for 10 minutes. See the `reason` breakdown: busy (raise capacity or lower load),
+            internal (includes the request deadline: the PKI is slow), self_check_failed (a defect: the output was withheld).
+          runbook: "platform-pades-augmenter/errors"
+
+      - alert: PadesAugmenterSelfCheckFailed
+        # The self-check guards the one rule that matters: the signed revision is untouched. One occurrence is a defect.
+        expr: sum by (domain, service, environment) (increase(platform_pades_augment_requests_total{reason="self_check_failed"}[10m])) > 0
+        labels: { severity: critical, team: platform, metric_status: proposed }
+        annotations:
+          summary: The self-check refused an extension output
+          description: >-
+            EU DSS produced an output that is not the input plus exactly one update. No PDF was returned. This is a defect
+            or an EU DSS change: stop rolling out, keep the input (not in any log) for the owner, and see VERSIONING.md.
+          runbook: "platform-pades-augmenter/self-check-failed"
+
+      - alert: PadesAugmenterBusy
+        expr: sum by (domain, service, environment) (rate(platform_pades_augment_requests_total{reason="busy"}[5m])) > 0.1
+        for: 10m
+        labels: { severity: warning, team: platform, metric_status: proposed }
+        annotations:
+          summary: Requests are refused because every slot is taken
+          description: >-
+            More than one request in ten seconds is answered 503 busy for 10 minutes. platform-sealing retries once, then
+            fails the seal. Scale out (check the HPA and the inflight custom metric) or raise AUGMENTER_MAX_CONCURRENT with the sizing in mind.
+          runbook: "platform-pades-augmenter/busy"
+
+      - alert: PadesAugmenterRevokedCertificate
+        # A revoked signer or TSA certificate is a business event, not an outage: ticket, never a page.
+        expr: sum by (domain, service, environment) (increase(platform_pades_augment_requests_total{code="revoked"}[15m])) > 0
+        labels: { severity: info, team: platform, metric_status: proposed }
+        annotations:
+          summary: A request was refused because a chain certificate is revoked
+          description: >-
+            The service answered 422 revoked. The log line carries the certificate serial and issuer and the chain
+            (signer or tsa). Tell the PKI owner; the seals made with that certificate cannot be extended.
+          runbook: "platform-pades-augmenter/revoked"
+
+  - name: platform_pades_augmenter_evidence
+    rules:
+      - alert: PadesAugmenterEvidenceUnavailable
+        expr: |
+          sum by (domain, service, environment) (rate(platform_pades_augment_requests_total{code="evidence_unavailable"}[5m]))
+          /
+          sum by (domain, service, environment) (rate(platform_pades_augment_requests_total[5m])) > 0.1
+        for: 10m
+        labels: { severity: warning, team: platform, metric_status: proposed }
+        annotations:
+          summary: More than 10% of requests cannot get revocation evidence
+          description: >-
+            OCSP or the Root CRL is missing, stale, refused or unreachable. Check the PKI (OpenBao), the allowlist
+            AUGMENTER_PKI_URL_PREFIXES and the pinned CA. `reason` says which: pki_unreachable, pki_tls, stale_evidence, ...
+          runbook: "platform-pades-augmenter/evidence-unavailable"
+
+      - alert: PadesAugmenterPkiTlsFailure
+        # A pinned-CA mismatch is a configuration or a trust problem, never transient.
+        expr: sum by (domain, service, environment) (increase(platform_pades_augment_requests_total{reason="pki_tls"}[10m])) > 0
+        labels: { severity: critical, team: platform, metric_status: proposed }
+        annotations:
+          summary: TLS to the PKI fails against the pinned CA
+          description: >-
+            The OpenBao server certificate does not verify against AUGMENTER_PKI_CA_FILE. Likely a CA rotation that the
+            ConfigMap did not follow (the same CA as platform-sealing's OPENBAO_CA_FILE). Every extension will fail.
+          runbook: "platform-pades-augmenter/pki-tls"
+
+      - alert: PadesAugmenterPkiSlow
+        expr: |
+          histogram_quantile(0.95, sum by (le, domain, service, environment, dependency) (rate(platform_dependency_request_seconds_bucket{dependency=~"ocsp|crl"}[5m]))) > 0.5
+        for: 10m
+        labels: { severity: warning, team: platform, metric_status: proposed }
+        annotations:
+          summary: PKI calls are slow (p95 above 500 ms)
+          description: >-
+            The request deadline is 2.5 s and the caller's is 3 s; slow OCSP or CRL answers turn into `internal` errors (the deadline).
+            Check OpenBao load and the network path.
+          runbook: "platform-pades-augmenter/pki-slow"
+
+  - name: platform_pades_augmenter_resources
+    rules:
+      - alert: PadesAugmenterMemoryHigh
+        expr: |
+          max by (pod) (container_memory_working_set_bytes{container="app", pod=~"platform-pades-augmenter-.*"})
+          / on (pod) max by (pod) (kube_pod_container_resource_limits{container="app", resource="memory", pod=~"platform-pades-augmenter-.*"}) > 0.9
+        for: 10m
+        labels: { severity: warning, team: platform, metric_status: proposed }
+        annotations:
+          summary: A pod uses more than 90% of its memory limit
+          description: >-
+            Memory per request is about five times the PDF size and the heap is capped at 2 GiB. The JVM exits on
+            OutOfMemoryError (no dump, by design) and the pod restarts. Lower AUGMENTER_MAX_CONCURRENT or raise the limit after the load run.
+          runbook: "platform-pades-augmenter/memory"
+
+      - alert: PadesAugmenterRestarting
+        expr: increase(kube_pod_container_status_restarts_total{container="app", pod=~"platform-pades-augmenter-.*"}[30m]) > 1
+        labels: { severity: warning, team: platform, metric_status: proposed }
+        annotations:
+          summary: A pod restarted more than once in 30 minutes
+          description: >-
+            Likely an OutOfMemoryError (ExitOnOutOfMemoryError), a failed startup (misconfiguration names the setting, never its value
+            in the log) or a failed probe. kubectl logs --previous shows the setting.
+          runbook: "platform-pades-augmenter/restarting"

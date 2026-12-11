@@ -1,34 +1,56 @@
-# If you prefer the allow list template instead of the deny list, see community template:
-# https://github.com/github/gitignore/blob/main/community/Golang/Go.AllowList.gitignore
-#
-# Binaries for programs and plugins
+# Maven
+target/
+.mvn/wrapper/maven-wrapper.jar
+dependency-reduced-pom.xml
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+*.swp
+.DS_Store
+
+# Secrets and runtime
+.env
+.env.*
+*.log
+*.hprof
+hs_err_pid*
+core.*
+
+# Keys and certificates: never committed, except test fixtures
+*.key
+*.p12
+*.jks
+*.pem
+!src/test/resources/testdata/**/*.pem
+spike/out/*.pdf
+spike/out/*-objects.txt
+.run/
+
+# Go token and binaries (scripts/make-bt.sh and the local stack build Go helpers from ../platform-sealing)
+.go_private_token
 *.exe
 *.exe~
 *.dll
 *.so
 *.dylib
+bin/
 
-# Test binary, built with `go test -c`
-*.test
-
-# Code coverage profiles and other test artifacts
+# Test and coverage artefacts outside target/
 *.out
-coverage.html
-coverage.txt
-coverage.xml
+coverage.*
 *.coverprofile
-profile.cov
+.coverage/
 
-# Dependency directories (remove the comment below to include it)
-# vendor/
+# Claude Code agent worktrees (temporary, not project code)
+.claude/worktrees/
 
-# Go workspace file
-go.work
-go.work.sum
+# Scratch space for scripts
+.tmp/
 
-# env file
-.env
-
-# Editor/IDE
-# .idea/
-# .vscode/
+# The LLD is the LLD owner's and is untracked on purpose (CLAUDE.md): never staged
+docs/lld/
