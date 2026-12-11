@@ -307,6 +307,13 @@
             <configuration>
               <failBuildOnCVSS>7.0</failBuildOnCVSS>
               <skipTestScope>true</skipTestScope>
+              <suppressionFiles>
+                <suppressionFile>${project.basedir}/config/dependency-check-suppressions.xml</suppressionFile>
+              </suppressionFiles>
+              <!-- The NVD key comes from the CI secret NVD_API_KEY Without it the NVD download is throttled to a crawl. -->
+              <nvdApiKeyEnvironmentVariable>NVD_API_KEY</nvdApiKeyEnvironmentVariable>
+              <nvdApiDelay>1000</nvdApiDelay>
+              <nvdMaxRetryCount>10</nvdMaxRetryCount>
             </configuration>
             <executions>
               <execution>

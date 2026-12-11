@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  OWASP Dependency-Check suppressions (LLD 17.1). Policy: a suppression needs a reason, an owner and an expiry date,
+  and is reviewed in the pull request that adds it. Prefer upgrading or excluding the dependency. Expired entries
+  stop suppressing and the build fails again. Template:
+
+  <suppress until="2027-03-31Z">
+    <notes>CVE-XXXX-NNNN: why it is not reachable in this service. Owner: platform. Ticket: ...</notes>
+    <packageUrl regex="true">^pkg:maven/group/artifact@.*$</packageUrl>
+    <cve>CVE-XXXX-NNNN</cve>
+  </suppress>
+-->
+<suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
+</suppressions>
