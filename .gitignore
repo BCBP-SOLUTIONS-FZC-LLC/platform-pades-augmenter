@@ -30,3 +30,27 @@ core.*
 spike/out/*.pdf
 spike/out/*-objects.txt
 .run/
+
+# Go token and binaries (scripts/make-bt.sh and the local stack build Go helpers from ../platform-sealing)
+.go_private_token
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+bin/
+
+# Test and coverage artefacts outside target/
+*.out
+coverage.*
+*.coverprofile
+.coverage/
+
+# Claude Code agent worktrees (temporary, not project code)
+.claude/worktrees/
+
+# Scratch space for scripts
+.tmp/
+
+# The LLD is the LLD owner's and is untracked on purpose (CLAUDE.md): never staged
+docs/lld/
