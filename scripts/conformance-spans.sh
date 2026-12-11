@@ -19,11 +19,19 @@ docker run -d --name aug-spans --read-only --tmpfs /tmp:size=64m --cap-drop ALL 
   -e OTEL_TRACES_EXPORTER=logging \
   -e AUGMENTER_TRUST_ROOTS_FILE=/cfg/roots.pem -e AUGMENTER_TRUST_INTERMEDIATES_FILE=/cfg/inters.pem -e AUGMENTER_PKI_CA_FILE=/cfg/ca.pem \
   -e AUGMENTER_PKI_URL_PREFIXES=https://openbao.invalid:8200/v1/ "$IMAGE" >/dev/null
-for _ in $(seq 1 60); do
-  curl -fs -o /dev/null -X POST -H 'Content-Type: application/pdf' --data-binary 'TENDER-SECRET-MARKER-7f3a9c' "localhost:$port/v1/extend" && break
+# wait until the service answers (a CI runner starts the JVM and the agent slower than a laptop); a 400 means it is up
+ready=0
+for _ in $(seq 1 180); do
   code="$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/pdf' --data-binary 'TENDER-SECRET-MARKER-7f3a9c' "localhost:$port/v1/extend" || true)"
-  [ "$code" = 400 ] && break; sleep 1
+  [ "$code" = 400 ] && { ready=1; break; }
+  sleep 1
 done
+if [ "$ready" != 1 ]; then
+  echo "FAIL: the service did not answer within 180 s (last status ${code:-none}); container state and the last log lines:" >&2
+  docker inspect -f 'status={{.State.Status}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}}' aug-spans >&2 || true
+  docker logs --tail 40 aug-spans 2>&1 | grep -v TENDER-SECRET-MARKER >&2 || true
+  exit 1
+fi
 # a well-formed but unsigned PDF carrying the marker: it passes the cheap checks and fails inside the extension (bad_input)
 python3 - "$work/unsigned.pdf" <<'PY'
 import sys
