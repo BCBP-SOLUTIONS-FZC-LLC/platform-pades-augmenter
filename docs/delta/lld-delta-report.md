@@ -45,7 +45,8 @@ Open: confirm the Go checker accepts `/Certs` in any order (edit 1 states it mus
 
 ## D. Release gates and open items
 
-- **Hard gate before any release tag:** `#49` Go 1.27 baseline approval (from you). If Platform Engineering does not approve it, the PDF signing dependency strategy must be revisited. I have no information on that ticket beyond your message.
+- **Go 1.27 baseline (`#49`): cleared.** `platform-sealing` records it as approved on 2026-12-11 (commits `f09695b`, `ca06e14`; delta #49). It is no longer a release gate here.
+- **Alignment check against `platform-sealing` HEAD (`aaed225`):** `make test-e2e` runs the real stack (OpenBao 2.7.3, Sigstore TSA, `pkisrv`) with this repository's image `platform-pades-augmenter:dev` rebuilt from HEAD. All 7 end-to-end tests pass: PDF seal to B-LT with offline `VerifyPDF`, record seal and verify, rotation, expired and revoked sealing certificate (revocation found through OCSP), `Probe`, augmenter/TSA/OpenBao outages with recovery, and offline verification. The compose file configures the augmenter with `AUGMENTER_PKI_TIMEOUT=800ms` and no size or concurrency settings, which the defaults satisfy.
 - Tender inputs: peak seal rate, PDF size distribution.
 - DEV load run after deployment.
 - Open decisions: OTel API (D12), domain vocabulary (D13), log-field contract (D11), `dss-policy-jaxb` (D3), AUG-OQ-1 (D16), OWASP in CI (D17), LLD rev 0.8 completion (D18).
