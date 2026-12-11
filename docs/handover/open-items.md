@@ -42,7 +42,7 @@ State of `platform-pades-augmenter` v1.0.0 (in development, not tagged) at the e
 
 | # | Item | Recommendation |
 |---|---|---|
-| 17 | A 413 `bad_input` maps to `augment_invalid`, which `IsRetryable` treats as retryable; sealing LLD 16 says no retry | Small fix on their side (map it to `ErrInvalidInput`, not retryable). |
+| 17 | **Fixed** (`platform-sealing` commit `d80c69e`, in its PR #1, merge pending): `IsRetryable` is false for `ErrSealingUnavailable` with reason `augment_invalid`, as sealing LLD 16 says. The kind and reason are unchanged, so a 413 `bad_input` stays `augment_invalid`, now not retried | `platform-sealing` owner | Merge sealing PR #1. |
 
 ## 6. Left alone on purpose
 
