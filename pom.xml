@@ -334,6 +334,8 @@
               <nvdApiKeyEnvironmentVariable>NVD_API_KEY</nvdApiKeyEnvironmentVariable>
               <nvdApiDelay>1000</nvdApiDelay>
               <nvdMaxRetryCount>10</nvdMaxRetryCount>
+              <!-- Sonatype OSS Index now answers 401 without an account, and a failed request aborts the scan. The NVD stays the source; Trivy (pre-push, CI) covers the rest. -->
+              <ossindexAnalyzerEnabled>false</ossindexAnalyzerEnabled>
             </configuration>
             <executions>
               <execution>

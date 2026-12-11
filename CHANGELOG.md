@@ -66,7 +66,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Memory only:** no document byte reaches disk, a log, a trace, a metric, an error body, a heap dump or a core dump, each pinned by a test (LLD §11).
 - **Egress is allowlisted:** PKI calls only to the configured URL prefixes, over TLS pinned to one CA, no OpenBao token, no redirects; backed by the chart's NetworkPolicy and an Istio `Sidecar` in `REGISTRY_ONLY` mode (LLD §10).
 - **Callers:** Istio STRICT mTLS and an `AuthorizationPolicy` for the adopters' service accounts only; the application does not check caller identity itself.
-- **Supply chain:** OWASP Dependency-Check (blocking at CVSS 7), the licence allowlist, Trivy on the image (HIGH and CRITICAL block), CycloneDX SBOMs, a weekly rebuild on the patched base image (LLD §17).
+- **Supply chain:** OWASP Dependency-Check (blocking at CVSS 7; the NVD is the source, the Sonatype OSS Index analyzer is off because it answers 401 without an account), the licence allowlist, Trivy on the image (HIGH and CRITICAL block), CycloneDX SBOMs, a weekly rebuild on the patched base image (LLD §17).
 - **Accepted limits, recorded in `docs/delta/lld-delta-report.md`:** the output is not byte-reproducible (the second `/ID` element and the `/Certs` order vary per run); an abandoned worker keeps its thread and counts against the concurrency limit until it ends (delta D19); heap and slot sizing is a local-baseline proposal until the DEV load run.
 
 ### Not yet
