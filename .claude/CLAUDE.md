@@ -99,7 +99,7 @@ src/main/java/ae/bcbpsolutions/platform/augmenter/
 
 ## Key Environment Variables
 
-Read once by `SettingsLoader`: `OBSERVABILITY_DOMAIN`, `APP_ENV` or `ENVIRONMENT`, `OTEL_SERVICE_NAME` or `APP_NAME` (identity); `AUGMENTER_PORT`, `AUGMENTER_MANAGEMENT_PORT`, `AUGMENTER_TRUST_ROOTS_FILE`, `AUGMENTER_TRUST_INTERMEDIATES_FILE`, `AUGMENTER_PKI_URL_PREFIXES`, `AUGMENTER_PKI_CA_FILE`, `AUGMENTER_PKI_TIMEOUT`, `AUGMENTER_MAX_PDF_BYTES`, `AUGMENTER_MAX_CRL_BYTES`, `AUGMENTER_CRL_CACHE_ENTRIES`, `AUGMENTER_MAX_CONCURRENT`, `AUGMENTER_QUEUE_WAIT`, `AUGMENTER_REQUEST_DEADLINE`, `AUGMENTER_HTTP_PROXY`. A missing or bad value stops startup.
+Read once by `SettingsLoader`: `OBSERVABILITY_DOMAIN`, `APP_ENV` or `ENVIRONMENT`, `OTEL_SERVICE_NAME` or `APP_NAME` (identity); `AUGMENTER_PORT`, `AUGMENTER_MANAGEMENT_PORT`, `AUGMENTER_TRUST_ROOTS_FILE`, `AUGMENTER_TRUST_INTERMEDIATES_FILE`, `AUGMENTER_PKI_URL_PREFIXES` (https only), `AUGMENTER_PKI_ALLOW_PLAIN_HTTP` (local and tests), `AUGMENTER_PKI_CA_FILE`, `AUGMENTER_PKI_TIMEOUT`, `AUGMENTER_MAX_PDF_BYTES`, `AUGMENTER_MAX_CRL_BYTES`, `AUGMENTER_CRL_CACHE_ENTRIES`, `AUGMENTER_MAX_CONCURRENT`, `AUGMENTER_QUEUE_WAIT`, `AUGMENTER_REQUEST_DEADLINE`, `AUGMENTER_HTTP_PROXY`. A missing or bad value stops startup.
 
 ## Test Layout
 
@@ -119,6 +119,8 @@ Read once by `SettingsLoader`: `OBSERVABILITY_DOMAIN`, `APP_ENV` or `ENVIRONMENT
 - `v1.0.0` is in development and **not tagged**; the user has not asked to tag it. Phases 0 to 5 and the Definition of Done work are done. Checkstyle, SpotBugs and the coverage gate are green; Trivy finds nothing on the image.
 - Not yet: a first CI run on GitHub (the OWASP scan needs `NVD_API_KEY`, the conformance job `GO_PRIVATE_TOKEN`); the EU DSS licence answer from Legal (AUG-OQ-1, before the first production deployment, `THIRD-PARTY-NOTICES.md` is a stub); production sizing (DEV load run, Tender's peak rate and size distribution, the CPU-limit decision); an image push (the registry is Platform's); ratification of the `platform_pades_augment_*` metrics and the `domain` vocabulary value (fixtures use `documents`); LLD rev 0.8 only partly applied.
 - Versions: `pom.xml` is `1.0.0-SNAPSHOT` and the chart's `appVersion` is `1.0.0`; `release.yml` runs `.github/scripts/verify-versions.sh` (chart `appVersion` equals the tag's base version, pom is that version or its `-SNAPSHOT`).
+
+The open items, each with an owner and a recommendation, are in [`docs/handover/open-items.md`](../docs/handover/open-items.md).
 
 ## Key Design Decisions
 

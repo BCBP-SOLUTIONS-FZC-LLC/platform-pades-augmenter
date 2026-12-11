@@ -46,6 +46,7 @@ services:
       AUGMENTER_TRUST_INTERMEDIATES_FILE: /e2e/pki/intermediates.pem
       AUGMENTER_PKI_CA_FILE: /e2e/pki/root.pem
       AUGMENTER_PKI_URL_PREFIXES: http://pki:8081/
+      AUGMENTER_PKI_ALLOW_PLAIN_HTTP: "true"   # the local test PKI is plain http; production uses https only
       AUGMENTER_PKI_TIMEOUT: 800ms
       AUGMENTER_MAX_PDF_BYTES: ${AUGMENTER_MAX_PDF_BYTES:-20971520}   # the chart's deployed value (20 MiB)
       AUGMENTER_MAX_CONCURRENT: ${AUGMENTER_MAX_CONCURRENT:-4}        # the service default; the load-test proposal (docs/loadtest/baseline.md)

@@ -268,7 +268,8 @@ Read once at startup by `SettingsLoader`. A missing or unparseable value stops t
 | `AUGMENTER_MANAGEMENT_PORT` | `9090` | `/healthz`, `/readyz`, `/metrics` |
 | `AUGMENTER_TRUST_ROOTS_FILE` | **required** | Platform Root CA PEM: only self-signed CA certificates |
 | `AUGMENTER_TRUST_INTERMEDIATES_FILE` | **required** | Sealing and TSA Intermediate PEMs: no self-signed certificate |
-| `AUGMENTER_PKI_URL_PREFIXES` | **required** | Comma-separated allowed OCSP and CRL URL prefixes (absolute `http` or `https`) |
+| `AUGMENTER_PKI_ALLOW_PLAIN_HTTP` | `false` | Local stacks and tests only (`docker-compose.yaml` sets it for its test PKI): accepts `http://` PKI prefixes. Never set in the chart |
+| `AUGMENTER_PKI_URL_PREFIXES` | **required** | Comma-separated allowed OCSP and CRL URL prefixes, absolute `https` (plain `http` is refused unless `AUGMENTER_PKI_ALLOW_PLAIN_HTTP=true`) |
 | `AUGMENTER_PKI_CA_FILE` | **required** | OpenBao's server CA (PEM), the same file `platform-sealing` reads as `OPENBAO_CA_FILE`; the only trust for PKI TLS |
 | `AUGMENTER_PKI_TIMEOUT` | `800ms` | Read timeout per PKI call (connect 500 ms; one retry on a connection error or 5xx) |
 | `AUGMENTER_MAX_PDF_BYTES` | `20971520` (20 MiB) | Request limit, at most 1 GiB. Keep `SEALING_MAX_PDF_BYTES` equal. Startup fails unless `max PDF x 5 x AUGMENTER_MAX_CONCURRENT + AUGMENTER_MAX_CRL_BYTES x AUGMENTER_CRL_CACHE_ENTRIES` fits the heap: the defaults need about 720 MiB |

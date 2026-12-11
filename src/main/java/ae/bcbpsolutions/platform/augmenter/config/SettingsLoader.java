@@ -115,7 +115,7 @@ public final class SettingsLoader {
         for (String p : required("AUGMENTER_PKI_URL_PREFIXES").split(",")) {
             String t = p.trim();
             if (!t.isEmpty()) {
-                prefixes.add(checkPrefix(t));
+                prefixes.add(checkPrefix(t, allowPlainHttp()));
             }
         }
         if (prefixes.isEmpty()) {
@@ -166,16 +166,29 @@ public final class SettingsLoader {
         return v;
     }
 
-    private static String checkPrefix(final String p) {
+    /** Local stacks and tests only: the production PKI is reached over TLS pinned to AUGMENTER_PKI_CA_FILE. Default: refused. */
+    private boolean allowPlainHttp() {
+        String v = raw("AUGMENTER_PKI_ALLOW_PLAIN_HTTP");
+        if (v == null || "false".equalsIgnoreCase(v)) {
+            return false;
+        }
+        if ("true".equalsIgnoreCase(v)) {
+            return true;
+        }
+        throw new ConfigException("AUGMENTER_PKI_ALLOW_PLAIN_HTTP must be true or false");
+    }
+
+    private static String checkPrefix(final String p, final boolean allowPlainHttp) {
         try {
             java.net.URI u = java.net.URI.create(p);
             if (!u.isAbsolute() || u.getHost() == null || u.getUserInfo() != null || u.getRawQuery() != null
-                    || u.getRawFragment() != null || (!"https".equals(u.getScheme()) && !"http".equals(u.getScheme()))) {
+                    || u.getRawFragment() != null || (!"https".equals(u.getScheme()) && !(allowPlainHttp && "http".equals(u.getScheme())))) {
                 throw new IllegalArgumentException();
             }
             return p;
         } catch (IllegalArgumentException e) {
-            throw new ConfigException("AUGMENTER_PKI_URL_PREFIXES: not an absolute http(s) URL prefix");
+            throw new ConfigException("AUGMENTER_PKI_URL_PREFIXES: not an absolute https URL prefix"
+                    + " (plain http needs AUGMENTER_PKI_ALLOW_PLAIN_HTTP=true, for local stacks and tests only)");
         }
     }
 }

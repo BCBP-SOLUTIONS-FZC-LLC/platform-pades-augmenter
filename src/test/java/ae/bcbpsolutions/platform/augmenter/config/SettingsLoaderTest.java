@@ -133,6 +133,19 @@ class SettingsLoaderTest {
     }
 
     @Test
+    void plainHttpIsRefusedUnlessExplicitlyAllowed() {
+        env.remove("AUGMENTER_PKI_ALLOW_PLAIN_HTTP");
+        env.put("AUGMENTER_PKI_URL_PREFIXES", "http://b:8200/y/");
+        bad("AUGMENTER_PKI_ALLOW_PLAIN_HTTP=true");
+        env.put("AUGMENTER_PKI_ALLOW_PLAIN_HTTP", "false");
+        bad("not an absolute https URL prefix");
+        env.put("AUGMENTER_PKI_URL_PREFIXES", "https://b:8200/y/");
+        assertThat(SettingsLoader.load(env::get, HEAP).pkiUrlPrefixes()).containsExactly("https://b:8200/y/");
+        env.put("AUGMENTER_PKI_ALLOW_PLAIN_HTTP", "maybe");
+        bad("AUGMENTER_PKI_ALLOW_PLAIN_HTTP must be true or false");
+    }
+
+    @Test
     void theWorstCaseMustFitTheHeap() {
         env.put("AUGMENTER_MAX_PDF_BYTES", "20971520");   // 20 MiB x 5 x 8 = 800 MiB, plus 32 x 10 MiB of CRLs = 1120 MiB
         env.put("AUGMENTER_MAX_CONCURRENT", "8");

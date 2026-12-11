@@ -144,6 +144,7 @@ class ImageE2ETest {
         c.withEnv("AUGMENTER_TRUST_INTERMEDIATES_FILE", "/cfg/inters.pem");
         c.withEnv("AUGMENTER_PKI_CA_FILE", "/cfg/pki-ca.pem");
         c.withEnv("AUGMENTER_PKI_URL_PREFIXES", base + "/");
+        c.withEnv("AUGMENTER_PKI_ALLOW_PLAIN_HTTP", "true"); // the test PKI is served over plain http
         extraEnv.forEach(c::withEnv);
         return c;
     }

@@ -45,6 +45,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **PKI over TLS only (D27):** `AUGMENTER_PKI_URL_PREFIXES` must be `https`. Plain `http` needs `AUGMENTER_PKI_ALLOW_PLAIN_HTTP=true`, for the local stack and tests. A deployment that used an `http` prefix now fails at startup, naming the setting.
+
 - **PKI retry budget (D26):** the PKI fetches share the request's time. A slow PKI can no longer spend the read timeout twice per URL past the deadline: attempts are capped by what is left, and none starts with under 50 ms left. The failure is `evidence_unavailable` / `pki_unreachable` instead of the deadline's `internal`.
 - **Version (decided):** `pom.xml` is `1.0.0-SNAPSHOT`, matching the chart's `appVersion` `1.0.0`. `release.yml` now refuses a tag whose base version differs from the chart's `appVersion`, or from the pom's version or its `-SNAPSHOT`.
 
