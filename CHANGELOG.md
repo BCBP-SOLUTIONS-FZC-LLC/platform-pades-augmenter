@@ -71,7 +71,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Not yet
 
-- **EU DSS licence answer (AUG-OQ-1):** the Legal brief is approved for submission; the answer is required before the first production deployment, and `THIRD-PARTY-NOTICES.md` is a stub until then (delta D16).
+- **EU DSS licence (AUG-OQ-1): approved by Legal** (reported 2026-12-11). `THIRD-PARTY-NOTICES.md` now carries the LGPL-2.1 text and the use terms and ships in the image. Still to record in it: the written reference of Legal's answer and any extra obligations it sets (delta D16).
 - **A first CI run on GitHub:** the pipeline has not run there; the OWASP scan needs the `NVD_API_KEY` secret and the conformance job `GO_PRIVATE_TOKEN` (delta D17).
 - **Production sizing:** the DEV load run after deployment, Tender's peak rate and PDF size distribution, and the CPU-limit decision (LLD §14.1 says none; the proposal lists 2 CPU) (delta report, section B).
 - **An image push:** `release.yml` builds and attaches SBOMs but pushes no image; the registry is Platform's to name.

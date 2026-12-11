@@ -6,7 +6,7 @@ The platform's **PAdES augmentation service**: it takes a PDF that `platform-sea
 **Runtime:** Java 21 (Temurin) · Spring Boot 4.2.0 · EU DSS 6.5.1 · distroless image (Debian 13), non-root, read-only root · a **deployed, stateless service**; the only caller today is `platform-sealing` inside the Tender Service
 **Design:** [`docs/lld/platform-pades-augmenter-lld.md`](docs/lld/platform-pades-augmenter-lld.md) (rev 0.8, partly applied); where the code differs, [`docs/delta/lld-delta-report.md`](docs/delta/lld-delta-report.md) (D1 to D18) says how, and once code lands, code and tests win. The contract it serves is `platform-sealing` §1.10 and §7.5, and that LLD wins where the two disagree. Layering is `api → extend → dss → pki`; only `pki/` opens network connections ([`ARCHITECTURE.md`](ARCHITECTURE.md), pinned by `ArchitectureTest`).
 
-> **Status:** Phases 0 to 5 are implemented and tested (82 tests; the e2e suite runs on the built image). **Not yet:** a first CI run on GitHub, the DEV load run and production sizing, and the EU DSS licence answer from Legal (**AUG-OQ-1**, required before the first production deployment). Nothing is deployed and nothing is tagged. [ARCHITECTURE.md](ARCHITECTURE.md) has the status table.
+> **Status:** Phases 0 to 5 are implemented and tested (82 tests; the e2e suite runs on the built image). **Not yet:** a first CI run on GitHub, the DEV load run and production sizing, and recording the written reference of Legal's EU DSS approval (**AUG-OQ-1**, approved) in `THIRD-PARTY-NOTICES.md`. Nothing is deployed and nothing is tagged. [ARCHITECTURE.md](ARCHITECTURE.md) has the status table.
 
 ---
 
@@ -30,7 +30,7 @@ The platform's **PAdES augmentation service**: it takes a PDF that `platform-sea
 `platform-sealing` is a Go library and EU DSS is a Java library: no Go library writes PAdES-LT (`pdfsign` marks B-LT "not yet supported"), and writing it ourselves would mean signature-format code where a mistake produces PDFs that look valid and fail later. A small, separate service keeps three things apart:
 
 - **One place for the JVM.** The Go library never depends on Java or on EU DSS's own REST shapes; the contract is `POST /v1/extend` and four error codes.
-- **One place for the licence question.** EU DSS is LGPL-2.1; it is used unmodified, as separate JARs, and the position is a single Legal question (AUG-OQ-1, [`docs/legal/aug-oq-1-eu-dss-licence-brief.md`](docs/legal/aug-oq-1-eu-dss-licence-brief.md)).
+- **One place for the licence question.** EU DSS is LGPL-2.1; it is used unmodified, as separate JARs, and Legal approved that use (AUG-OQ-1, [`docs/legal/aug-oq-1-eu-dss-licence-brief.md`](docs/legal/aug-oq-1-eu-dss-licence-brief.md)).
 - **One place for PKI egress.** Only this service reaches OCSP and CRL, only on allowlisted prefixes, over TLS pinned to one CA.
 
 It also fixes what stock EU DSS 6.5.1 gets wrong: a revoked TSA leaf and stale OCSP are not detected, and a revoked intermediate shows only as "missing" for the leaf. The recorder decides these itself ([ARCHITECTURE.md](ARCHITECTURE.md#deciding-revoked-and-stale_evidence-lld-82)).
@@ -459,7 +459,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, where code belongs, how to cha
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Setup, layout, data-handling rules, how to change the service, checklist, release |
 | [CHANGELOG.md](CHANGELOG.md) | Per-version changes |
 | [SECURITY.md](SECURITY.md) | Vulnerability reporting and the trust model |
-| [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) | Third-party licences (a stub until Legal answers AUG-OQ-1) |
+| [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) | Third-party licences, with the LGPL-2.1 text for EU DSS |
 
 ---
 

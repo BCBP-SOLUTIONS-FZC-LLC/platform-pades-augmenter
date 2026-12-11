@@ -24,7 +24,7 @@ gh pr list --state open                              # anything that should go i
 - `[Unreleased]` must not be empty and every merged change since the last tag should have a bullet. If one is missing, add it in the release commit.
 - Version: **PATCH** = `### Fixed` / `### Security` only, the output and contract unchanged. **MINOR** = anything additive (a new path version alongside `/v1`, a new setting, a new reason) or an EU DSS upgrade that changes the appended objects but stays inside `platform-sealing` §7.5.2 (released together with `platform-sealing`). **MAJOR** = retiring a path version or any change that makes `/v1` refuse what the caller sends today: stop and discuss.
 - If the dependency scan or Trivy is red, do `/dependency-bump` first; the release workflow runs the same gates.
-- **First release only:** the EU DSS licence answer from Legal (AUG-OQ-1) must be on file and `THIRD-PARTY-NOTICES.md` completed before the first **production deployment**. Ask the user whether it is; do not assume.
+- **First release only:** the EU DSS licence answer from Legal (AUG-OQ-1) must be on file (approved 2026-12-11; check that `THIRD-PARTY-NOTICES.md` records its written reference) before the first **production deployment**. Ask the user whether it is; do not assume.
 
 ## 2. Release commit
 

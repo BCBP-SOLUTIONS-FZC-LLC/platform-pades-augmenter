@@ -6,7 +6,7 @@ State of `platform-pades-augmenter` v1.0.0 (in development, not tagged) at the e
 
 | # | Item | Owner | Recommendation |
 |---|---|---|---|
-| 1 | EU DSS licence answer (AUG-OQ-1, delta D16); `THIRD-PARTY-NOTICES.md` is a stub | Legal | Chase it now (brief: `docs/legal/aug-oq-1-eu-dss-licence-brief.md`). Longest lead time. |
+| 1 | EU DSS licence (AUG-OQ-1, D16): **approved by Legal** (reported 2026-12-11); `THIRD-PARTY-NOTICES.md` now has the LGPL-2.1 text. Remaining: record the written reference, and any extra obligations Legal set, in that file | Platform, from Legal | Paste the reference and the wording of any obligations (brief section 5, questions 4 and 6) into `THIRD-PARTY-NOTICES.md`; I add them and any image change. |
 | 2 | `platform-sealing` `augment.Config.MaxBytes` defaults to 65 MiB, this service accepts 20 MiB (D21) | Tender / sealing owner | Set it to 20 MiB in Tender's configuration before the first deployment, or a PDF between 20 and 65 MiB fails as `augment_invalid`. |
 | 3 | Image registry and push | Platform | Name the registry; `release.yml` pushes no image by design. |
 | 4 | Trust roots, intermediates and OpenBao CA ConfigMaps; OpenBao host and PKI prefixes (`https`); collector host and namespace; caller namespaces and service accounts | Platform | Supply as chart values. The chart fails the render with a named error when one is missing. |

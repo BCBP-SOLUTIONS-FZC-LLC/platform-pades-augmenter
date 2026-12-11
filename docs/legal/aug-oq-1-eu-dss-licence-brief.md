@@ -1,6 +1,6 @@
 # Legal brief: EU DSS licence (AUG-OQ-1 / `platform-sealing` SL-OQ-21)
 
-To: Legal. From: Platform (owner of `platform-pades-augmenter`). Status: approved for submission to Legal (Platform review, 2026-12-11).
+To: Legal. From: Platform (owner of `platform-pades-augmenter`). Status: **answered: Legal approved** (reported 2026-12-11; the written answer's reference goes into `THIRD-PARTY-NOTICES.md`). Earlier: approved for submission to Legal (Platform review, 2026-12-11).
 Needed by: **before the first production deployment** (not before DEV or UAT). This brief asks for a written confirmation, not for engineering work.
 
 ## 1. What we need from you
