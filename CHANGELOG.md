@@ -7,10 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **The release image is pushed to the registry:** `publish-image.yml` (called by `release.yml` after every gate, or run by hand for an earlier tag) builds the image from the tag and pushes `ghcr.io/bcbp-solutions-fzc-llc/platform-pades-augmenter:vX.Y.Z` and `:X.Y.Z`. It never overwrites a tag, publishes no `latest`, and labels the image with its source, version and revision. AWS ECR replaces GHCR later by changing the registry setting and login step.
+
 ### Not yet
 
 - **Production sizing:** the DEV load run after deployment, Tender's peak rate and PDF size distribution, and the CPU-limit decision (LLD §14.1 says none; the proposal lists 2 CPU) (delta report, section B).
-- **An image push:** `release.yml` builds and attaches SBOMs but pushes no image; the registry is Platform's to name.
+- **Moving the image to AWS ECR:** the image is published to GitHub Container Registry for now; Platform creates the ECR repository and the OIDC role, and the registry setting and login step in `publish-image.yml` change.
 - **Governance ratification** of the `platform_pades_augment_*` metrics (status `proposed`), the domain vocabulary value (the fixtures use `documents`), and the log-field contract (`ts` ISO-8601 versus epoch) (delta D11, D13).
 - **LLD rev 0.8** is only partly applied (§6.1, §6.3, §7.1, §7.2 detail), and the `platform-sealing` §7.5.2 edits are applied in that repository (delta D18, section C).
 - **A real production PKI:** the evidence form (OCSP or the Root CRL for the intermediates) depends on the certificates OpenBao issues; both satisfy `platform-sealing` §7.5.3.

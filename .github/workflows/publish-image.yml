@@ -1,0 +1,109 @@
+# Reusable workflow (and manual run) — push the release image to the registry.
+#
+# Called by release.yml after every gate has passed at the tagged commit. It can also be started by hand
+# (Actions → Publish image → Run workflow, from main or from the tag) to publish the image of a tag that
+# was released before this workflow existed.
+#
+# It builds from the tag with the same Dockerfile the image gate scanned (base images pinned by digest), and
+# pushes two tags: vX.Y.Z and X.Y.Z. There is no `latest`: a deployment names a version. A tag that is
+# already in the registry is never overwritten: the job fails instead.
+#
+# Registry: GitHub Container Registry today. To move to AWS ECR, change REGISTRY below and replace the
+# "Log in" step with the ECR login (aws-actions/configure-aws-credentials with an OIDC role, then
+# `aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"`), give the job
+# `id-token: write` instead of `packages: write`, and create the ECR repository first. Nothing else changes.
+name: Publish image
+
+"on":
+  workflow_call:
+    inputs:
+      tag:
+        description: 'Release tag to publish (e.g. v1.0.0)'
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish (e.g. v1.0.0)'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-image-${{ inputs.tag }}
+  cancel-in-progress: false
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+  REGISTRY: ghcr.io
+  RELEASE_TAG: ${{ inputs.tag }}
+
+jobs:
+  publish-image:
+    name: Publish image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout the tag
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          ref: ${{ inputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
+          token: ${{ secrets.CI_REPO_READ_TOKEN || github.token }}
+
+      # Same front gate as the release: dispatched from main or the tag, HEAD is the tag, the commit is on main.
+      - name: Verify the tag (dispatch ref, checkout, on main)
+        run: bash .github/scripts/verify-release-tag.sh
+
+      - name: Verify the chart and pom versions match the tag
+        run: bash .github/scripts/verify-versions.sh
+
+      - name: Work out the image name and tags
+        run: |
+          set -euo pipefail
+          case "$RELEASE_TAG" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "::error::'$RELEASE_TAG' is not a version tag"; exit 1 ;; esac
+          repo="${GITHUB_REPOSITORY,,}"   # registries want lower case; the organisation name has capitals
+          {
+            echo "IMAGE=${REGISTRY}/${repo}"
+            echo "TAG_V=${RELEASE_TAG}"
+            echo "TAG_PLAIN=${RELEASE_TAG#v}"
+          } >> "$GITHUB_ENV"
+
+      - name: Log in to the registry
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$REGISTRY_TOKEN" | docker login "$REGISTRY" -u "$GITHUB_ACTOR" --password-stdin
+
+      # A published version is immutable: stop if either tag is already there.
+      - name: Refuse to overwrite an existing tag
+        run: |
+          set -euo pipefail
+          for t in "$TAG_V" "$TAG_PLAIN"; do
+            if docker manifest inspect "${IMAGE}:${t}" >/dev/null 2>&1; then
+              echo "::error::${IMAGE}:${t} already exists in the registry; a published version is never overwritten"
+              exit 1
+            fi
+          done
+
+      - name: Build the image
+        run: |
+          set -euo pipefail
+          docker build --pull \
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+            --label "org.opencontainers.image.version=${TAG_PLAIN}" \
+            --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" \
+            --label "org.opencontainers.image.title=platform-pades-augmenter" \
+            -t "${IMAGE}:${TAG_V}" -t "${IMAGE}:${TAG_PLAIN}" .
+
+      - name: Push
+        run: |
+          set -euo pipefail
+          docker push "${IMAGE}:${TAG_V}"
+          docker push "${IMAGE}:${TAG_PLAIN}"
+          echo "Published ${IMAGE}:${TAG_V} and ${IMAGE}:${TAG_PLAIN}" >> "$GITHUB_STEP_SUMMARY"

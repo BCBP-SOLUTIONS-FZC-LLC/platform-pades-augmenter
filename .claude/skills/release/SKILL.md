@@ -64,4 +64,4 @@ Watch it: `gh run list --workflow release.yml --limit 1`, then `gh run watch <id
 ## 4. Afterwards
 
 - `gh release view vX.Y.Z`; the SBOMs are attached.
-- Tell the user what Platform must do: push the image (the registry is not named: say so), deploy with `image.tag=vX.Y.Z`, any new setting or chart value, and a `platform-sealing` release that must deploy first or together (LLD §17.3). A new path version needs the caller moved before `/v1` is retired.
+- Tell the user what Platform must do: check that the image is in the registry (`publish-image.yml` pushes it after the gates; GHCR today, ECR later), deploy with `image.tag=vX.Y.Z`, any new setting or chart value, and a `platform-sealing` release that must deploy first or together (LLD §17.3). A new path version needs the caller moved before `/v1` is retired.

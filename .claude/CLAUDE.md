@@ -118,7 +118,7 @@ Read once by `SettingsLoader`: `OBSERVABILITY_DOMAIN`, `APP_ENV` or `ENVIRONMENT
 
 - `v1.0.0` is prepared (release commit `chore(release): v1.0.0`, 2026-12-12) and **not tagged**; the user has not asked to tag it, and a maintainer creates the tag. Phases 0 to 5 and the Definition of Done work are done. Checkstyle, SpotBugs and the coverage gate are green; Trivy finds nothing on the image.
 - CI has run on GitHub and is green (PR #1 merged; the OWASP scan uses the `NVD_API_KEY` secret with the Sonatype OSS Index analyzer off, the conformance job `GO_PRIVATE_TOKEN`). AUG-OQ-1 (EU DSS licence) is closed: Legal approved it with no further obligations.
-- Not yet: production sizing (DEV load run, Tender's peak rate and size distribution, the CPU-limit decision); an image push (the registry is Platform's); ratification of the `platform_pades_augment_*` metrics and the `domain` vocabulary value (fixtures use `documents`); LLD rev 0.8 only partly applied.
+- Not yet: production sizing (DEV load run, Tender's peak rate and size distribution, the CPU-limit decision); moving the image from GHCR to AWS ECR (Platform creates the repository and the OIDC role); ratification of the `platform_pades_augment_*` metrics and the `domain` vocabulary value (fixtures use `documents`); LLD rev 0.8 only partly applied.
 - Versions: `pom.xml` is `1.0.0` and the chart's `appVersion` is `1.0.0`; `release.yml` runs `.github/scripts/verify-versions.sh` (chart `appVersion` equals the tag's base version, pom is that version or its `-SNAPSHOT`).
 
 The open items, each with an owner and a recommendation, are in [`docs/handover/open-items.md`](../docs/handover/open-items.md).
@@ -147,7 +147,8 @@ The open items, each with an owner and a recommendation, are in [`docs/handover/
 | `validate-dependencies.yml` | reusable | OWASP Dependency-Check (blocks at CVSS 7; needs `NVD_API_KEY`) |
 | `validate-image.yml` | reusable | build `--pull`, Trivy (HIGH and CRITICAL), SBOM, span conformance |
 | `changelog-check.yml` | PR touching `src/main`, `pom.xml`, `Dockerfile`, `deploy/` | `CHANGELOG.md` must change |
-| `release.yml` | `v*` tags or manual | verify tag and CHANGELOG → gates at the tag → GitHub Release with SBOMs. **It does not create the tag and pushes no image** |
+| `release.yml` | `v*` tags or manual | verify tag and CHANGELOG → gates at the tag → GitHub Release with SBOMs, and the image through `publish-image.yml`. **It does not create the tag** |
+| `publish-image.yml` | reusable (from `release.yml`) or manual | build from the tag, push `vX.Y.Z` and `X.Y.Z` to GHCR (ECR later), never overwrite a tag, no `latest`. Run by hand to publish the image of an earlier tag |
 
 Actions are pinned to commit SHAs. CI ran green on GitHub for PR #1 (first run fixed: SBOM path, `metricslint` checkout, OSS Index analyzer off, span-conformance certificate permissions).
 

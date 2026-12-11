@@ -5,15 +5,14 @@
 # CHANGELOG verification) and a release back (the GitHub Release with the SBOMs).
 #
 #   verify ──┬─► validate-test ──► validate-image ──┐
-#            ├─► validate-quality ──────────────────┼──► publish
-#            └─► validate-dependencies ─────────────┘
+#            ├─► validate-quality ──────────────────┼──► publish        (GitHub Release + SBOMs)
+#            └─► validate-dependencies ─────────────┘ └─► publish-image  (the image, publish-image.yml)
 #
 # Nothing is published until every gate has passed at the tagged commit.
 #
-# This workflow does NOT push an image to a registry: the registry and the
-# deployment path are Platform's decision and are not in the LLD. `publish`
-# creates the GitHub Release with the CycloneDX SBOMs (LLD 17.1); the image push
-# is a step to add once Platform names the registry.
+# `publish` creates the GitHub Release with the CycloneDX SBOMs (LLD 17.1). `publish-image` pushes the
+# image to the registry set in publish-image.yml (GitHub Container Registry for now, AWS ECR later) as
+# vX.Y.Z and X.Y.Z, never overwriting a tag. Deploying it stays Platform's step.
 #
 # workflow_dispatch: GitHub runs this file and the reusable validate-*.yml from
 # the DISPATCHING ref, not from the tag, so verify refuses a dispatch unless
@@ -137,3 +136,15 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash .github/scripts/create-github-release.sh
+
+  # ── release-only: the image in the registry ──────────────────────────────
+  publish-image:
+    name: Publish image
+    needs: [verify, validate-test, validate-quality, validate-dependencies, validate-image]
+    uses: ./.github/workflows/publish-image.yml
+    secrets: inherit
+    permissions:
+      contents: read
+      packages: write
+    with:
+      tag: ${{ github.event.inputs.tag || github.ref_name }}
