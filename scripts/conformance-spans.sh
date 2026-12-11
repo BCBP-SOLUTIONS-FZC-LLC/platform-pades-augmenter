@@ -24,12 +24,21 @@ for _ in $(seq 1 60); do
   code="$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/pdf' --data-binary 'TENDER-SECRET-MARKER-7f3a9c' "localhost:$port/v1/extend" || true)"
   [ "$code" = 400 ] && break; sleep 1
 done
+# a well-formed but unsigned PDF carrying the marker: it passes the cheap checks and fails inside the extension (bad_input)
+python3 - "$work/unsigned.pdf" <<'PY'
+import sys
+b=b"%PDF-1.7\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 10 10]>>endobj\ntrailer<</Root 1 0 R/Size 4>>\n%TENDER-SECRET-MARKER-7f3a9c\n%%EOF\n"
+open(sys.argv[1],"wb").write(b)
+PY
+curl -s -o /dev/null -X POST -H 'Content-Type: application/pdf' --data-binary @"$work/unsigned.pdf" "localhost:$port/v1/extend" || true
 sleep 3
 logs="$(docker logs aug-spans 2>&1)"
 spans="$(grep 'LoggingSpanExporter' <<<"$logs" || true)"
+[ -z "${DUMP:-}" ] || echo "$spans" >&2
 fail=0
 check() { if ! eval "$2"; then echo "FAIL: $1" >&2; fail=1; else echo "ok:   $1"; fi; }
 check "a SERVER span for POST /v1/extend with status 400" 'grep -q "SERVER" <<<"$spans" && grep -q "url.path=/v1/extend" <<<"$spans" && grep -q "http.response.status_code=400" <<<"$spans"'
+check "an augmenter.extend span carries outcome=failure code=bad_input" 'grep ".augmenter.extend." <<<"$spans" | grep -q "outcome=failure" && grep ".augmenter.extend." <<<"$spans" | grep -q "code=bad_input"'
 check "no marker in any span line"   '! grep -q TENDER-SECRET-MARKER <<<"$spans"'
 check "no marker anywhere in the container output" '! grep -q TENDER-SECRET-MARKER <<<"$logs"'
 check "no body or header capture attributes" '! grep -Eq "http\.request\.body|http\.response\.body|http\.request\.header\.|http\.response\.header\." <<<"$spans"'

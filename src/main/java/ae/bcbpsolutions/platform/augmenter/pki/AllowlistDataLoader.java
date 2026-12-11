@@ -1,6 +1,8 @@
 package ae.bcbpsolutions.platform.augmenter.pki;
 
+import ae.bcbpsolutions.platform.augmenter.observability.Spans;
 import eu.europa.esig.dss.spi.client.http.DataLoader;
+import io.opentelemetry.api.trace.Span;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -113,6 +115,21 @@ public final class AllowlistDataLoader implements DataLoader {
     }
 
     private byte[] fetch(final String dependency, final String operation, final String url, final byte[] body, final long cap) {
+        Span span = Spans.start("ocsp".equals(dependency) ? Spans.OCSP : Spans.CRL);
+        try {
+            byte[] out = fetchWithRetry(dependency, operation, url, body, cap);
+            Spans.result(span, true, null, null);
+            return out;
+        } catch (PkiFetchException e) {
+            Spans.result(span, false, "evidence_unavailable", e.reason().label());
+            throw e;
+        } finally {
+            span.end();
+        }
+    }
+
+    private byte[] fetchWithRetry(final String dependency, final String operation, final String url, final byte[] body,
+            final long cap) {
         long t0 = System.nanoTime();
         PkiFetchException failure = null;
         for (int attempt = 0; attempt < 2; attempt++) {

@@ -3,6 +3,10 @@ package ae.bcbpsolutions.platform.augmenter.extend;
 import ae.bcbpsolutions.platform.augmenter.dss.EvidenceRecorder;
 import ae.bcbpsolutions.platform.augmenter.dss.Extender;
 import ae.bcbpsolutions.platform.augmenter.dss.RequestContext;
+import ae.bcbpsolutions.platform.augmenter.observability.Spans;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.context.Context;
+import io.opentelemetry.context.Scope;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
@@ -28,7 +32,24 @@ public final class ExtendService {
 
     /** Runs the extension on a worker; on deadline the worker is interrupted and the call fails with unavailable. */
     public byte[] extend(final byte[] pdf) {
-        Future<byte[]> f = executor.submit(() -> extendNow(pdf));
+        // The agent owns the server span's name ("POST /*"); augmenter.extend is its child and carries the outcome.
+        Span span = Spans.start(Spans.EXTEND);
+        try (Scope ignored = span.makeCurrent()) {
+            byte[] out = run(pdf);
+            Spans.result(span, true, null, null);
+            Spans.sizes(span, pdf.length, out.length);
+            return out;
+        } catch (ExtendException e) {
+            Spans.result(span, false, e.code().wire(), e.reason());
+            Spans.sizes(span, pdf.length, -1);
+            throw e;
+        } finally {
+            span.end();
+        }
+    }
+
+    private byte[] run(final byte[] pdf) {
+        Future<byte[]> f = executor.submit(Context.current().wrap(() -> extendNow(pdf)));
         try {
             return f.get(deadline.toMillis(), TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {

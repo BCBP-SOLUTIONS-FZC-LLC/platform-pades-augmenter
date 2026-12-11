@@ -58,6 +58,13 @@
 
   <!-- LLD 3.1 lists the complete set. Anything else is a stop-and-ask. -->
   <dependencies>
+    <!-- LLD 12.5: the augmenter.* span names. API only; the implementation is the OpenTelemetry Java agent in the image
+         (no agent, no spans). Version managed by the Spring Boot BOM. -->
+    <dependency>
+      <groupId>io.opentelemetry</groupId>
+      <artifactId>opentelemetry-api</artifactId>
+    </dependency>
+
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-web</artifactId>
