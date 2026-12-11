@@ -13,6 +13,9 @@ import re,sys
 b=re.findall(r'-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----\n',open(sys.argv[1]).read(),re.S)
 open(sys.argv[2]+'/roots.pem','w').write(b[0]); open(sys.argv[2]+'/inters.pem','w').write(b[1]+b[2]); open(sys.argv[2]+'/ca.pem','w').write(b[0])
 PY
+# the container runs as a non-root user that does not own this directory: mktemp makes it private (0700), so open it up
+# (public test certificates only)
+chmod 755 "$work" && chmod 644 "$work"/*.pem
 port="$(python3 -c 'import socket;s=socket.socket();s.bind(("",0));print(s.getsockname()[1])')"
 docker run -d --name aug-spans --read-only --tmpfs /tmp:size=64m --cap-drop ALL -v "$work":/cfg:ro -p "$port":8080 \
   -e OBSERVABILITY_DOMAIN=documents -e APP_ENV=dev -e OTEL_SERVICE_NAME=platform-pades-augmenter \
