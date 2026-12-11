@@ -61,5 +61,8 @@ It is outside the default build (`@Tag("e2e")`); CI runs it in the `e2e` job.
 pod (read-only root, `/tmp` in memory, no capabilities, 3 GiB). Host ports: API 38080, management 39090, PKI 38081
 (`API_PORT`, `MGMT_PORT`, `PKI_PORT` override them). Stop with `docker compose down -v`.
 
+`scripts/make-bt.sh` makes a PAdES-B-T PDF signed under that PKI (platform-sealing's `SealPDF`, through its `test/e2e/mkbt`), writes it
+to `.run/out/bt.pdf`, and runs it through the augmenter into `.run/out/lt.pdf`. Run it after each `compose-up.sh`: the PKI is new every start.
+
 This is not the full `platform-sealing` end-to-end stack (that has OpenBao and a timestamp authority, and lives in
 `platform-sealing/docker-compose.yaml`), and the e2e tests here (`./mvnw -Pe2e test`) do not use it.

@@ -11,4 +11,10 @@ mkdir -p "$here/.run/pki"
 (cd "$SEALING/test" && GOOS=linux GOARCH="$goarch" CGO_ENABLED=0 go build -o "$here/.run/pkisrv" ./e2e/pkisrv)
 cd "$here"
 docker compose up --build -d --wait --wait-timeout 180
+# The image has no shell, so compose cannot health-check it: wait for readiness here, or the first request races the JVM start.
+for _ in $(seq 1 90); do
+  curl -fs "http://localhost:${MGMT_PORT:-39090}/readyz" >/dev/null 2>&1 && break
+  sleep 1
+done
+curl -fs "http://localhost:${MGMT_PORT:-39090}/readyz" >/dev/null || { echo "augmenter did not become ready" >&2; docker compose logs augmenter | tail -20 >&2; exit 1; }
 echo "augmenter: http://localhost:${API_PORT:-38080}/v1/extend   management: http://localhost:${MGMT_PORT:-39090}/readyz   PKI: http://localhost:${PKI_PORT:-38081}"
