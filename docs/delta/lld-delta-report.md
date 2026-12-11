@@ -35,12 +35,13 @@ Conflict to settle: §14.1 says **no CPU limit** (avoids CFS throttling), while 
 
 Still needed: Tender's peak seals per minute and the PDF size p50, p95 and maximum. Without them the numbers remain assumptions. DEV load run to follow deployment: p50/p95, CPU, heap, GC pauses, queue wait, throughput limit.
 
-## C. Edits `platform-sealing` §7.5.2 needs (proposed; not applied to that repository)
+## C. Edits to `platform-sealing` §7.5.2 (applied to its LLD as rev 1.11, uncommitted in that repository)
 
-1. Add a sentence: the augmenter's output is **not byte-reproducible**; the second `/ID` element differs per run and `/Certs` stream order varies per run. Neither the §7.5.4 checker nor any fixture comparison may depend on them (the checker already replaces `/ID`'s second element; confirm it ignores `/Certs` order).
-2. Record in the "Observed" paragraph that the augmenter's own output (not only the SL-R-1 spike's) is read by the EU DSS validator as PAdES-B-LT with TOTAL_PASSED, and that `TestPDF_EUDSSOutput` passes with it (PKI file ordered root, leaf, sealing intermediate, TSA intermediate).
-3. In §7.5.1 rules 3 and 4, say that the augmenter decides revoked and stale evidence from its own recorder (D5), so the library should not expect the DSS dictionary to carry proof of it.
-4. Align limits: the augmenter deploys with 20 MiB while the library default `WithMaxPDFSize` is 64 MiB (§4.1 table and §16 memory note). Either lower `SEALING_MAX_PDF_BYTES` to 20 MiB in deployment or record that 20 to 64 MiB documents get a 413 `bad_input`, and say how that maps (my reading: `ErrInvalidInput`; please confirm).
+1. §7.5.2 "Observed": output is not byte-reproducible (second `/ID`, `/Certs` order); checker and fixtures must ignore both.
+2. §7.5.2 "Observed": the augmenter's own output is read by the EU DSS validator as B-LT (TOTAL_PASSED) and passes `TestPDF_EUDSSOutput` (PKI file order root, leaf, sealing intermediate, TSA intermediate).
+3. §7.5.1 rule 3: the augmenter decides revoked and stale evidence from its own recorder (D5).
+4. Memory and size note: the augmenter's limit must not be below the library's. A 413 `bad_input` maps to `augment_invalid` (§7.5.4), so deployments set `SEALING_MAX_PDF_BYTES` to 20 MiB with the augmenter chart.
+Open: confirm the Go checker accepts `/Certs` in any order (edit 1 states it must; I did not run that check).
 
 ## D. Release gates and open items
 
