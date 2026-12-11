@@ -19,7 +19,6 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tag;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import org.springframework.boot.micrometer.metrics.autoconfigure.MeterRegistryCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -75,12 +74,15 @@ public class AugmenterConfiguration {
     }
 
     @Bean(destroyMethod = "shutdownNow")
-    ExecutorService extendExecutor() {
-        return Executors.newCachedThreadPool(r -> {
-            Thread t = new Thread(r, "extend-worker");
-            t.setDaemon(true);
-            return t;
-        });
+    ExecutorService extendExecutor(final Settings s) {
+        // Bounded, no queue: an abandoned worker (EU DSS and PDFBox can ignore an interrupt) keeps its thread, so zombies count
+        // against the same limit as live requests and can never pile up. A task that finds no free thread is refused as busy.
+        return new java.util.concurrent.ThreadPoolExecutor(s.maxConcurrent(), s.maxConcurrent(), 0L, java.util.concurrent.TimeUnit.MILLISECONDS,
+                new java.util.concurrent.SynchronousQueue<>(), r -> {
+                    Thread t = new Thread(r, "extend-worker");
+                    t.setDaemon(true);
+                    return t;
+                });
     }
 
     @Bean

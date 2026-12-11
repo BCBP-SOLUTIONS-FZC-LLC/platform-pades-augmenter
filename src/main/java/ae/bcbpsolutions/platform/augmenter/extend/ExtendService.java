@@ -49,7 +49,12 @@ public final class ExtendService {
     }
 
     private byte[] run(final byte[] pdf) {
-        Future<byte[]> f = executor.submit(Context.current().wrap(() -> extendNow(pdf)));
+        Future<byte[]> f;
+        try {
+            f = executor.submit(Context.current().wrap(() -> extendNow(pdf)));
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+            throw ExtendException.unavailable("busy", 503, "no capacity is available", null);
+        }
         try {
             return f.get(deadline.toMillis(), TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
@@ -85,6 +90,10 @@ public final class ExtendService {
             if (breach != null) {
                 throw ExtendException.unavailable("self_check_failed", 500, "output failed the self-check", null);
             }
+            EvidenceRecorder.Verdict gap = ctx.recorder().leafEvidenceBreach(shape.leafIds());
+            if (gap != null) {
+                throw fromVerdict(gap, shape);
+            }
             return out;
         }
     }
@@ -94,7 +103,7 @@ public final class ExtendService {
     }
 
     private static ExtendException fromVerdict(final EvidenceRecorder.Verdict v, final Shape shape) {
-        if (v.kind() == EvidenceRecorder.Kind.STALE) {
+        if (v.kind() == EvidenceRecorder.Kind.STALE || v.kind() == EvidenceRecorder.Kind.NO_LEAF_OCSP) {
             return ExtendException.evidence("stale_evidence", "revocation evidence is older than the signature time", null);
         }
         return ExtendException.revoked(v.chain(), shape.info(v.certId()));

@@ -24,7 +24,7 @@ public final class EvidenceRecorder {
     }
 
     /** What the evidence says. */
-    public enum Kind { REVOKED, STALE }
+    public enum Kind { REVOKED, STALE, NO_LEAF_OCSP }
 
     /** A policy breach found in the evidence. chain is "signer" or "tsa" for REVOKED, and certId names the certificate. */
     public record Verdict(Kind kind, String chain, String certId) {
@@ -43,6 +43,29 @@ public final class EvidenceRecorder {
 
     public List<Rec> records() {
         return recs;
+    }
+
+    /**
+     * LLD 7.1: an end-entity certificate is evidenced by OCSP, never by a CRL. DSS gives both sources, so a leaf whose OCSP
+     * failed could be covered by a CRL that the freshness test does not see. Call it on the success path only: during a
+     * failure the records are incomplete by nature.
+     *
+     * @return a NO_LEAF_OCSP verdict naming the first leaf without an OCSP token, or null
+     */
+    public Verdict leafEvidenceBreach(final Set<String> leafIds) {
+        for (String leaf : leafIds) {
+            boolean ocsp = false;
+            for (Rec r : recs) {
+                if ("OCSP".equals(r.kind()) && leaf.equals(r.certId())) {
+                    ocsp = true;
+                    break;
+                }
+            }
+            if (!ocsp) {
+                return new Verdict(Kind.NO_LEAF_OCSP, null, leaf);
+            }
+        }
+        return null;
     }
 
     /**
