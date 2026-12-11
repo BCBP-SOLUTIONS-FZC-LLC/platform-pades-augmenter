@@ -32,6 +32,7 @@ public final class PkiServer {
     public final java.util.concurrent.atomic.AtomicInteger crlHits = new java.util.concurrent.atomic.AtomicInteger();
     private final HttpServer srv;
     private final TestPki pki;
+    private int boundPort;
 
     public PkiServer(TestPki pki, int port) throws IOException {
         this(pki, port, null);
@@ -40,6 +41,7 @@ public final class PkiServer {
     /** With a TLS context the server is https, like OpenBao PKI behind its own TLS. */
     public PkiServer(TestPki pki, int port, javax.net.ssl.SSLContext tls) throws IOException {
         this.pki = pki;
+        this.boundPort = port;
         reset();
         if (tls == null) {
             srv = HttpServer.create(new InetSocketAddress(port), 0);
@@ -53,6 +55,10 @@ public final class PkiServer {
         srv.createContext("/ocsp/tsa", x -> ocsp(x, "tsa", pki.tsaInt));
         srv.createContext("/crl/root", this::crl);
         srv.start();
+    }
+
+    public int port() {
+        return boundPort;
     }
 
     public void reset() {

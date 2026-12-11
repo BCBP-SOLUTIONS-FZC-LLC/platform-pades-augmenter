@@ -81,6 +81,17 @@ jobs:
           exit-code: "1"
           ignore-unfixed: true
 
+  # End to end against the built image (src/test/.../e2e): non-root, read-only root, test PKI over the Testcontainers host bridge.
+  e2e:
+    runs-on: ubuntu-latest
+    if: github.event.schedule != '30 2 * * *'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21", cache: maven }
+      - run: docker build -t platform-pades-augmenter:dev .
+      - run: ./mvnw -B -ntp -Pe2e -Dcheckstyle.skip -Dspotbugs.skip test
+
   # LLD 12.6: the three conformance checks, blocking.
   #  1. metrics: metricslint on the /metrics scrape written by the context test, against the pinned registry
   #  2. logs: LogConformanceTest (in ./mvnw verify) against src/test/resources/observability/log-fields.json

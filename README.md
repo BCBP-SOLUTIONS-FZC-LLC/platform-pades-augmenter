@@ -41,3 +41,15 @@ separate JARs. See LLD 1.2, 7.2, 11 and AUG-OQ-1.
   ServiceMonitor, Istio resources). Principals, hosts and ConfigMap names are values; required values fail the render.
   `helm lint` and `kubeconform` run in CI; Istio and ServiceMonitor CRD schemas are not validated (no schemas are bundled).
 - **Manual**: `docs/manual/acrobat-ltv-check.md`.
+
+## End-to-end tests
+
+`src/test/java/.../e2e/ImageE2ETest` runs the built image like a pod (non-root, read-only root filesystem, no capabilities,
+in-memory `/tmp`) against a test PKI served from the test JVM, over HTTP only. It needs Docker and the image:
+
+```
+docker build -t platform-pades-augmenter:dev .
+./mvnw -Pe2e test          # skips, saying why, if Docker or the image is missing
+```
+
+It is outside the default build (`@Tag("e2e")`); CI runs it in the `e2e` job.
