@@ -9,7 +9,7 @@
 | `v1.0.x` (in development, **not tagged**) | Yes: security fixes are released as patch versions |
 | `< v1.0.0` | No |
 
-Only the latest release is supported, and `/v1/extend` is stable from `v1.0.0`. A fix never changes the request, the response or the error codes; if a fix needs that, it ships as a new path version (`/v2/extend`) served alongside `/v1` until `platform-sealing` has moved (LLD §17.2). The base image and the dependencies are rebuilt weekly and on any critical CVE in the JVM, PDFBox, BouncyCastle or Spring (LLD §17.4), so a deployment older than the latest image is out of date even without a vulnerability report.
+Only the latest release is supported, and `/v1/extend` is stable from `v1.0.0`. A fix never changes the request, the response or the error codes; if a fix needs that, it ships as a new path version (`/v2/extend`) served alongside `/v1` until `platform-sealing` has moved (LLD §17.2, [VERSIONING.md](./VERSIONING.md)). The base image and the dependencies are rebuilt weekly and on any critical CVE in the JVM, PDFBox, BouncyCastle or Spring (LLD §17.4), so a deployment older than the latest image is out of date even without a vulnerability report.
 
 ## Reporting a vulnerability
 

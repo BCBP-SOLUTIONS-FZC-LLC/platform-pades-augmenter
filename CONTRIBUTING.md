@@ -99,7 +99,7 @@ Do not add one. Use only the dependencies of LLD §3.1 and the ones recorded in 
 
 ### A change to the output or the error contract
 
-The caller is `platform-sealing`, whose LLD wins on any disagreement. A change to the request, the response, the error codes or their statuses is a **new path version**, served alongside `/v1` until the caller has moved. The behaviour `platform-sealing` depends on (one DSS-only update, the signed revision byte-identical, `revoked` with a `chain`) never changes in `/v1`.
+The caller is `platform-sealing`, whose LLD wins on any disagreement (the bump rules are in [VERSIONING.md](./VERSIONING.md)). A change to the request, the response, the error codes or their statuses is a **new path version**, served alongside `/v1` until the caller has moved. The behaviour `platform-sealing` depends on (one DSS-only update, the signed revision byte-identical, `revoked` with a `chain`) never changes in `/v1`.
 
 ## The LLDs win until code lands; then code and tests win
 
@@ -179,7 +179,7 @@ End a commit message made with Claude's help with the `Co-Authored-By` line the 
 
 ## Cutting a release
 
-A maintainer tags; tags are never created by automation or by a contributor's tooling. `release.yml` builds and attaches SBOMs but **does not push an image**: the registry is Platform's decision. Short version:
+See **[VERSIONING.md § Maintainer release process](./VERSIONING.md#maintainer-release-process-lld-17)** for the full rules, what counts as a MAJOR, MINOR or PATCH change, and how an EU DSS upgrade is classified. A maintainer tags; tags are never created by automation or by a contributor's tooling. `release.yml` builds and attaches SBOMs but **does not push an image**: the registry is Platform's decision. Short version:
 
 1. All gates pass on the commit: `./mvnw verify`, the e2e job, `-Plicense-check`, `-Pdependency-scan`, the conformance checks and the image scan. The EU DSS licence answer (AUG-OQ-1) is on file before the first production deployment.
 2. Move the `[Unreleased]` items to a new `## [X.Y.Z] - YYYY-MM-DD` section in `CHANGELOG.md` and commit it. Fold the delta report's entries into the LLD where the LLD owner agrees.

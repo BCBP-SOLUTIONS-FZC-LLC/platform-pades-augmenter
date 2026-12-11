@@ -365,7 +365,7 @@ This is a service: a release is a **git tag** that produces a container image, a
 
 ### Versioning
 
-SemVer for the image and the API; history in [CHANGELOG.md](CHANGELOG.md). `/v1/extend` is stable from `v1.0.0`. A change to the request, response or error codes is a **new path version** (`/v2/extend`) served alongside `/v1` until `platform-sealing` has moved. An EU DSS upgrade is a contract-sensitive change: the frozen-evidence tests run first, a change in the appended objects is diffed against `platform-sealing` §7.5.2, both LLDs are updated, and the two sides release together.
+SemVer for the image and the API ([VERSIONING.md](VERSIONING.md)); history in [CHANGELOG.md](CHANGELOG.md). `/v1/extend` is stable from `v1.0.0`. A change to the request, response or error codes is a **new path version** (`/v2/extend`) served alongside `/v1` until `platform-sealing` has moved. An EU DSS upgrade is a contract-sensitive change: the frozen-evidence tests run first, a change in the appended objects is diffed against `platform-sealing` §7.5.2, both LLDs are updated, and the two sides release together.
 
 | Version | Status |
 |---|---|
@@ -456,6 +456,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, where code belongs, how to cha
 | [`docs/legal/aug-oq-1-eu-dss-licence-brief.md`](docs/legal/aug-oq-1-eu-dss-licence-brief.md) | The EU DSS licence question for Legal |
 | [`docs/spikes/`](docs/spikes) | The AUG-R-1 spike: what EU DSS writes |
 | [`docs/manual/acrobat-ltv-check.md`](docs/manual/acrobat-ltv-check.md) | Manual check of an output in a PDF reader |
+| [VERSIONING.md](VERSIONING.md) | SemVer rules, what counts as the contract, the EU DSS rule, the compatibility matrix, the release process |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Setup, layout, data-handling rules, how to change the service, checklist, release |
 | [CHANGELOG.md](CHANGELOG.md) | Per-version changes |
 | [SECURITY.md](SECURITY.md) | Vulnerability reporting and the trust model |
