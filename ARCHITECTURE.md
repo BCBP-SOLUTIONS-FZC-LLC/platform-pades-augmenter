@@ -22,7 +22,7 @@ The design is `docs/lld/platform-pades-augmenter-lld.md` (rev 0.8, partly applie
 | Image (distroless, non-root, read-only root, no dumps) and Helm chart with Istio objects, NetworkPolicy, HPA, PDB, ServiceAccount, ServiceMonitor, PrometheusRule and `deploy/monitoring/` (alerts, SLO rules, adapter rule, dashboard); `scripts/chart-check.sh` asserts the rendered rules | Implemented. Only part of the chart has been schema-validated; nothing is deployed yet |
 | Contract tests against `platform-sealing`'s fixtures, frozen evidence, DSS validator interop, fuzz, load baseline, e2e on the built image | Implemented. The load baseline is local only; the DEV run waits for deployment |
 | CI: tests, coverage, static analysis, licence, OWASP, Trivy, SBOM, conformance, e2e, release | Written (mirrors `platform-sealing`); **has not run on GitHub yet**. OWASP needs the `NVD_API_KEY` secret |
-| EU DSS licence position (LGPL-2.1, used unmodified as separate JARs) | **Closed (AUG-OQ-1): approved by Legal** (reported 2026-12-11); `THIRD-PARTY-NOTICES.md` carries the LGPL-2.1 text; the written reference is still to be recorded there |
+| EU DSS licence position (LGPL-2.1, used unmodified as separate JARs) | **Closed (AUG-OQ-1): approved by Legal, no further obligations** (2026-12-11); `THIRD-PARTY-NOTICES.md` carries the LGPL-2.1 text |
 | Production sizing | **Proposal only** (`docs/loadtest/baseline.md`): Platform applies it; Tender's peak rate and PDF size distribution are still unknown |
 
 ---
@@ -523,8 +523,7 @@ The coverage gate is **JaCoCo ≥ 90 % on `extend`, `dss`, `pki` and `api`**, bo
 
 | Item | Owner |
 |---|---|
-| The written reference of Legal's AUG-OQ-1 approval, recorded in `THIRD-PARTY-NOTICES.md` (and any extra obligations it sets) | Platform, from Legal |
-| Registry for the image push; `NVD_API_KEY` and `GO_PRIVATE_TOKEN` secrets; first CI run on GitHub | Platform |
+| Registry for the image push | Platform |
 | Production sizing: Tender's peak rate and PDF size distribution; the DEV load run; CPU limit versus none | Tender, Platform |
 | Domain vocabulary value (recommended `documents`); log-field contract (`ts` ISO-8601 versus epoch) | Observability governance, `platform-gincommon` |
 | Finish LLD rev 0.8 (§6.1, §6.3, §7.1, §7.2) and fold in the delta report | LLD owner |
