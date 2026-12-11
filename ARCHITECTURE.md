@@ -443,7 +443,7 @@ The B-T PDFs this service receives are tender documents. One service briefly hol
 | CycloneDX SBOMs (Maven, image) | `validate-test.yml`, `validate-image.yml` | attached to the GitHub Release |
 | GitHub Release with the CHANGELOG notes | `release.yml` (`publish`) | humans |
 
-`release.yml` does **not** push an image: the registry is Platform's decision and is not in the LLD. The image is rebuilt weekly on the latest patched base (`--pull`) and on any critical CVE in the JVM, PDFBox, BouncyCastle or Spring, running the full gate set (LLD §17.4).
+After every gate has passed at the tag, `release.yml` calls `publish-image.yml`, which builds the image from the tag and pushes it to the registry as `vX.Y.Z` and `X.Y.Z` (GitHub Container Registry today, AWS ECR later: the registry is one setting at the top of that workflow). A pushed tag is never overwritten, and there is no `latest`. The same workflow can be run by hand to publish the image of an earlier tag. Deploying the image is Platform's step. The image is rebuilt weekly on the latest patched base (`--pull`) and on any critical CVE in the JVM, PDFBox, BouncyCastle or Spring, running the full gate set (LLD §17.4).
 
 ### Kubernetes shape (LLD §14.1, §10)
 
@@ -523,7 +523,7 @@ The coverage gate is **JaCoCo ≥ 90 % on `extend`, `dss`, `pki` and `api`**, bo
 
 | Item | Owner |
 |---|---|
-| Registry for the image push | Platform |
+| The AWS ECR repository and its OIDC role, when the image moves from GHCR to ECR | Platform |
 | Production sizing: Tender's peak rate and PDF size distribution; the DEV load run; CPU limit versus none | Tender, Platform |
 | Domain vocabulary value (recommended `documents`); log-field contract (`ts` ISO-8601 versus epoch) | Observability governance, `platform-gincommon` |
 | Finish LLD rev 0.8 (§6.1, §6.3, §7.1, §7.2) and fold in the delta report | LLD owner |

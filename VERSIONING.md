@@ -108,7 +108,7 @@ The release workflow (`.github/workflows/release.yml`) automates validation and 
    - Verify that the tag points at HEAD and is reachable from `origin/main`, and that the CHANGELOG has a section for it.
    - Re-run, at the exact tagged commit, the test gate (JaCoCo, metrics conformance, e2e on the built image), the quality gate (Checkstyle, SpotBugs, docs-check, licence, Helm lint, `chart-check.sh` and kubeconform), the dependency scan, and the image gate (Trivy, span conformance).
    - Create a **GitHub Release** with the CHANGELOG section as release notes and the CycloneDX SBOMs attached.
-   - **Not** push an image: the registry is Platform's decision and is open.
+   - Push the image to the registry through `publish-image.yml` (GitHub Container Registry today, AWS ECR later) as `vX.Y.Z` and `X.Y.Z`, never overwriting a tag, after every gate has passed. Deploying it is Platform's step.
 
 6. **Tell Platform and the caller** what to deploy and what changed: a new setting, a sizing change, a chart value, or a `platform-sealing` release that must deploy first or together (LLD §17.3). A change to the contract is a new path version, never a patch.
 
