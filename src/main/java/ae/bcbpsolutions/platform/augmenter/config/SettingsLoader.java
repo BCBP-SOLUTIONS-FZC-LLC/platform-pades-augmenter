@@ -133,7 +133,7 @@ public final class SettingsLoader {
                 maxPdf(),
                 num("AUGMENTER_MAX_CRL_BYTES", 10L * 1024 * 1024, 1),
                 (int) num("AUGMENTER_CRL_CACHE_ENTRIES", 32, 1),
-                (int) num("AUGMENTER_MAX_CONCURRENT", 8, 1),
+                (int) num("AUGMENTER_MAX_CONCURRENT", 4, 1),
                 dur("AUGMENTER_QUEUE_WAIT", "200ms"), deadline, raw("AUGMENTER_HTTP_PROXY"));
         checkHeap(settings);
         return settings;
@@ -159,7 +159,7 @@ public final class SettingsLoader {
     private static final long MAX_PDF_CEILING = 1024L * 1024 * 1024;
 
     private long maxPdf() {
-        long v = num("AUGMENTER_MAX_PDF_BYTES", 64L * 1024 * 1024, 1);
+        long v = num("AUGMENTER_MAX_PDF_BYTES", 20L * 1024 * 1024, 1);
         if (v > MAX_PDF_CEILING) {
             throw new ConfigException("AUGMENTER_MAX_PDF_BYTES must not exceed 1073741824 (1 GiB)");
         }

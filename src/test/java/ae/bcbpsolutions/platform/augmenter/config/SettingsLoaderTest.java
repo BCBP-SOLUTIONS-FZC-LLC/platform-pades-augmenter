@@ -40,10 +40,10 @@ class SettingsLoaderTest {
         Settings s = SettingsLoader.load(env::get, HEAP);
         assertThat(s.port()).isEqualTo(8080);
         assertThat(s.managementPort()).isEqualTo(9090);
-        assertThat(s.maxPdfBytes()).isEqualTo(67_108_864L);
+        assertThat(s.maxPdfBytes()).isEqualTo(20_971_520L);
         assertThat(s.maxCrlBytes()).isEqualTo(10_485_760L);
         assertThat(s.crlCacheEntries()).isEqualTo(32);
-        assertThat(s.maxConcurrent()).isEqualTo(8);
+        assertThat(s.maxConcurrent()).isEqualTo(4);
         assertThat(s.queueWait()).isEqualTo(Duration.ofMillis(200));
         assertThat(s.requestDeadline()).isEqualTo(Duration.ofMillis(2500));
         assertThat(s.pkiTimeout()).isEqualTo(Duration.ofMillis(800));
@@ -140,8 +140,10 @@ class SettingsLoaderTest {
         assertThat(SettingsLoader.load(env::get, 1120L << 20)).isNotNull();
         assertThatThrownBy(() -> SettingsLoader.load(env::get, (1120L << 20) - 1)).isInstanceOf(ConfigException.class)
                 .hasMessageContaining("AUGMENTER_MAX_PDF_BYTES").hasMessageContaining("1120 MiB").hasMessageContaining("raise -Xmx");
-        // The service defaults (64 MiB, 8 slots) do not fit the 2 GiB heap of the image: an operator must choose.
+        // The defaults (20 MiB, 4 slots, 32 CRLs) need 720 MiB: they start on the image's 2 GiB heap.
         env.remove("AUGMENTER_MAX_PDF_BYTES");
-        assertThatThrownBy(() -> SettingsLoader.load(env::get, 2048L << 20)).isInstanceOf(ConfigException.class);
+        env.remove("AUGMENTER_MAX_CONCURRENT");
+        assertThat(SettingsLoader.load(env::get, 2048L << 20)).isNotNull();
+        assertThatThrownBy(() -> SettingsLoader.load(env::get, 719L << 20)).isInstanceOf(ConfigException.class);
     }
 }

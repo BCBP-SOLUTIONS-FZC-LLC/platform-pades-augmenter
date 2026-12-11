@@ -270,7 +270,7 @@ This service is the other half of `platform-sealing` §7.5. The two sides check 
 | `evidence_unavailable` (503) | Missing, stale, refused or failing evidence | `ErrRevocationUnavailable`, `revocation_unavailable`; retried once like any 5xx |
 | `bad_input` (400, 413) | Admission or shape refusal | `ErrSealingUnavailable`, `augment_invalid` (a defect: the library only sends PDFs it verified); a 4xx is not retried by the client |
 | `unavailable` (503, 500) | Busy, draining, self-check failure, internal | An unrecognised 5xx: retried once, then `augmenter_unavailable` |
-| Size limit | `AUGMENTER_MAX_PDF_BYTES` (service default 64 MiB; chart 20 MiB) | Its own limit must **not exceed** ours: an over-size PDF it accepted would come back as 413 `bad_input`, which it reports as `augment_invalid`. Deployments set `SEALING_MAX_PDF_BYTES` to the same value |
+| Size limit | `AUGMENTER_MAX_PDF_BYTES` (default and chart 20 MiB) | Its own limit must **not exceed** ours: an over-size PDF it accepted would come back as 413 `bad_input`, which it reports as `augment_invalid`. Deployments set `SEALING_MAX_PDF_BYTES` to the same value |
 | Output form | `/Certs` order and the second `/ID` element vary per run | The checker accepts `/Certs` in any order (`TestPDF_EUDSSCertsOrder`) |
 | Evidence form | Intermediates are evidenced by OCSP when they advertise an OCSP address, by the Root CRL otherwise | Both satisfy §7.5.3; production's form depends on the OpenBao PKI (to confirm with Platform) |
 
@@ -307,7 +307,7 @@ Rules that hold everywhere:
 
 | Bound | Where | Effect when reached |
 |---|---|---|
-| `AUGMENTER_MAX_PDF_BYTES` (default 64 MiB; chart 20 MiB) | `Content-Length` check, then `BodyReader` with a hard cap even when the header lies | `413 bad_input`, before any parsing |
+| `AUGMENTER_MAX_PDF_BYTES` (default and chart 20 MiB) | `Content-Length` check, then `BodyReader` with a hard cap even when the header lies | `413 bad_input`, before any parsing |
 | `AUGMENTER_MAX_CONCURRENT` (default 8; proposal 4) | `ConcurrencyGate`, a semaphore | no slot within `AUGMENTER_QUEUE_WAIT` (200 ms): `503 unavailable`, `busy` |
 | `AUGMENTER_REQUEST_DEADLINE` (2.5 s) | the worker in `ExtendService` | `503 unavailable`, `internal`; the worker is interrupted and the slot is released with the answer |
 | `AUGMENTER_PKI_TIMEOUT` (800 ms read, 500 ms connect) | one PKI call | one retry on a connection error or 5xx, then `evidence_unavailable` |

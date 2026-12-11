@@ -48,7 +48,7 @@ services:
       AUGMENTER_PKI_URL_PREFIXES: http://pki:8081/
       AUGMENTER_PKI_TIMEOUT: 800ms
       AUGMENTER_MAX_PDF_BYTES: ${AUGMENTER_MAX_PDF_BYTES:-20971520}   # the chart's deployed value (20 MiB)
-      AUGMENTER_MAX_CONCURRENT: ${AUGMENTER_MAX_CONCURRENT:-4}        # the load-test proposal (docs/loadtest/baseline.md)
+      AUGMENTER_MAX_CONCURRENT: ${AUGMENTER_MAX_CONCURRENT:-4}        # the service default; the load-test proposal (docs/loadtest/baseline.md)
     volumes:
       - ./.run:/e2e:ro
     # The way the Deployment runs it (LLD 14.1): read-only root, in-memory /tmp, no capabilities, 3 GiB.

@@ -88,8 +88,8 @@ src/main/java/ae/bcbpsolutions/platform/augmenter/
 
 | Setting | Default |
 |---|---|
-| `AUGMENTER_MAX_PDF_BYTES` | 64 MiB (the chart deploys 20 MiB; keep `SEALING_MAX_PDF_BYTES` equal) |
-| `AUGMENTER_MAX_CONCURRENT` | 8 (load-test proposal: 4, not applied) |
+| `AUGMENTER_MAX_PDF_BYTES` | 20 MiB (ceiling 1 GiB; keep `SEALING_MAX_PDF_BYTES` equal; startup fails if max PDF x 5 x concurrent + the CRL cache exceeds the heap) |
+| `AUGMENTER_MAX_CONCURRENT` | 4 (the load-test proposal) |
 | `AUGMENTER_QUEUE_WAIT` / `AUGMENTER_REQUEST_DEADLINE` | 200ms / 2500ms (must be below the caller's 3 s) |
 | `AUGMENTER_PKI_TIMEOUT` | 800ms read, 500ms connect, one retry |
 | `AUGMENTER_MAX_CRL_BYTES` / `AUGMENTER_CRL_CACHE_ENTRIES` | 10 MiB / 32 |
