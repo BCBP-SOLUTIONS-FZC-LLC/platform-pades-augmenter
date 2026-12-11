@@ -391,7 +391,7 @@ Seven workflow files, shaped like `platform-sealing`'s; shell logic lives in `.g
 - **`changelog-check.yml`**: PRs touching `src/main`, `pom.xml`, the `Dockerfile` or `deploy/` must update `CHANGELOG.md`.
 - **`release.yml`** (`v*` tags or manual): `verify` → the CI gates at the tag → `GitHub Release`.
 
-**Required repository secrets:** `NVD_API_KEY` (the dependency scan fails fast without it) and `GO_PRIVATE_TOKEN` (reads `platform-gincommon` for `metricslint`). `CI_REPO_READ_TOKEN` is optional. CI has **not run on GitHub yet**.
+**Repository secrets.** `GO_PRIVATE_TOKEN` (reads `platform-gincommon` for `metricslint`) and `CI_REPO_READ_TOKEN` (optional; checkouts fall back to `github.token`) are the **same secrets, with the same names, that `platform-sealing` uses**: if they are organisation secrets, this repository only needs access to them. The one extra is `NVD_API_KEY` (the dependency scan fails fast without it); `platform-sealing` has no equivalent because it is a Go library. CI has **not run on GitHub yet**.
 
 ---
 

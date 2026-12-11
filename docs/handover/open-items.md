@@ -25,7 +25,7 @@ State of `platform-pades-augmenter` v1.0.0 (in development, not tagged) at the e
 
 | # | Item | Owner | Recommendation |
 |---|---|---|---|
-| 10 | CI has never run on GitHub. Secrets needed: `NVD_API_KEY`, `GO_PRIVATE_TOKEN`, `CI_REPO_READ_TOKEN` | Maintainer | Add the secrets, then push the branch and open a pull request. Expect small workflow fixes on the first run. |
+| 10 | CI has never run on GitHub. Secrets: `GO_PRIVATE_TOKEN` and `CI_REPO_READ_TOKEN` are the **same names and use as in `platform-sealing`** (reuse them; if they are organisation secrets, grant this repository access); only `NVD_API_KEY` is new | Maintainer | Give this repository access to the two shared secrets, add `NVD_API_KEY`, then push the branch and open a pull request. Also check that `GO_PRIVATE_TOKEN` can read `platform-pades-augmenter`: sealing's manual E2E workflow checks this repository out with it. Expect small workflow fixes on the first run. |
 | 11 | The OWASP scan has never run | Maintainer | Run it once locally with the key before the first CI run. |
 | 12 | Alerts, SLO rules, dashboard and the prometheus-adapter rule are not loaded anywhere; the alerts assume the Prometheus job is `platform-pades-augmenter` | Platform | Load them in DEV and check each expression returns data; fix the job name if the ServiceMonitor differs. |
 | 13 | The `platform_pades_augment_*` metrics are `proposed` | Platform (observability governance) | Submit the four metrics for ratification. |
