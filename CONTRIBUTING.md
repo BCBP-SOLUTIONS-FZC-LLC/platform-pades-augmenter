@@ -7,7 +7,7 @@ This is an internal Platform service that extends PAdES-B-T PDFs to PAdES-B-LT. 
 - Java 21 (Temurin) and the Maven Wrapper (`./mvnw`; Maven itself is not needed). With no local JDK, run Maven in Docker (see below).
 - Docker, for the image, the end-to-end tests and the local stack. Linux for `NoTempFilesTest` (it skips on other systems; CI runs it).
 - Go and a checkout of `platform-sealing` next to this repository, only for the local stack's PKI and `scripts/make-bt.sh`.
-- Python 3, for `scripts/docs-check.sh`.
+- Python 3, for `scripts/docs-check.sh` (and PyYAML plus `helm` or Docker for `scripts/chart-check.sh`).
 - Read access to the private `platform-gincommon` module (`GOPRIVATE=github.com/BCBP-SOLUTIONS-FZC-LLC/*`), only for `scripts/conformance-metrics.sh` (`metricslint`).
 - Checkstyle, SpotBugs, JaCoCo and the OWASP plugin are Maven plugins pinned in `pom.xml`; no separate install is needed.
 
@@ -52,7 +52,7 @@ src/test/java/...  ← unit, integration, contract, dataprobe, e2e, architecture
 src/test/resources/← testdata/ (B-T fixtures, observed EU DSS output), observability/ (pinned registry, log fields)
 deploy/helm/       ← the chart (Deployment, Service, PDB, HPA, NetworkPolicy, ServiceMonitor, Istio)
 config/            ← checkstyle.xml, spotbugs-exclude.xml, dependency-check-suppressions.xml
-scripts/           ← conformance-metrics.sh, conformance-spans.sh, docs-check.sh, mvn.sh, install-hooks.sh, compose-up.sh, make-bt.sh
+scripts/           ← conformance-metrics.sh, conformance-spans.sh, docs-check.sh, chart-check.sh, mvn.sh, install-hooks.sh, compose-up.sh, make-bt.sh
 .githooks/         ← pre-commit and pre-push (installed by scripts/install-hooks.sh)
 loadtest/          ← the Phase 5 load harness
 docs/              ← lld/ (design), delta/ (where code departs), architecture/mermaid/, observability/, loadtest/, legal/, spikes/, manual/
