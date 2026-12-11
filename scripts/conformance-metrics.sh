@@ -14,5 +14,12 @@ if [ -n "${GINCOMMON_DIR:-}" ]; then
   (cd "$GINCOMMON_DIR" && go run ./cmd/metricslint "${args[@]}")
 else
   : "${GINCOMMON_REF:?set GINCOMMON_REF (a tag or commit of platform-gincommon) or GINCOMMON_DIR}"
-  GOFLAGS=-mod=mod go run "github.com/BCBP-SOLUTIONS-FZC-LLC/platform-gincommon/v2/cmd/metricslint@${GINCOMMON_REF}" "${args[@]}"
+  # `go run pkg@version` refuses a module whose go.mod has exclude directives (platform-gincommon has some),
+  # so check the pinned ref out and run it as the main module. Git credentials come from the caller
+  # (CI sets url.insteadOf with GO_PRIVATE_TOKEN).
+  work="$(mktemp -d)"
+  trap 'rm -rf "$work"' EXIT
+  git clone --quiet "https://github.com/BCBP-SOLUTIONS-FZC-LLC/platform-gincommon.git" "$work/gincommon"
+  git -C "$work/gincommon" checkout --quiet "$GINCOMMON_REF"
+  (cd "$work/gincommon" && go run ./cmd/metricslint "${args[@]}")
 fi
